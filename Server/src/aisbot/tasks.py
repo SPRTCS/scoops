@@ -2115,6 +2115,7 @@ Regeln:
                 raise TaskError(tx("Programm nicht gefunden (Server-Runtime unvollständig)"))
             extra_cfg["codex_bin"] = landlock_hull(f"codex:{t['id']}", acc.roots(), read_denies(acc),
                                                    rw=[cenv["CODEX_HOME"]], target=real)
+        run.__dict__["_codex_hull"] = "codex_bin" in extra_cfg
         try:
             cfg = CodexConfig(config_overrides=overrides, cwd=wd, env=cenv, **extra_cfg)
         except Exception:
@@ -2169,7 +2170,8 @@ Regeln:
             proc = getattr(codex._client, "_proc", None)
             if proc is not None:
                 self._set(t, pid=proc.pid)
-            cx_sandbox = Sandbox.full_access if "codex_bin" in extra_cfg else Sandbox.workspace_write  # Hülle schützt
+            # In der Landlock-Hülle (Docker) schützt die Hülle; Codex’ eigene Sandbox bräuchte dort bubblewrap
+            cx_sandbox = Sandbox.full_access if run.__dict__.get("_codex_hull") else Sandbox.workspace_write
             dev = self._system(t, "Du nutzt die Codex-Werkzeuge (Shell, Dateien bearbeiten, Websuche). Die Sandbox lässt "
                                   "nur im Bereich schreiben. Vor riskanten Schritten nach deinem Modus (z. B. git push, "
                                   "Löschen außerhalb des Arbeitsordners) holst du selbst mit freigabe_anfordern eine "
