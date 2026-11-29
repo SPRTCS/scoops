@@ -1,3 +1,3 @@
 """Server-Version (eigene Datei, damit auch die Kommandozeile sie ohne Serverstart kennt)."""
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
