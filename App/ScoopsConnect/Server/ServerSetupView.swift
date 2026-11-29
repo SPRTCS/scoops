@@ -1,4 +1,6 @@
 import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// Einrichtungsassistent von „AIS Scoops Server“ (Ablauf in docs/installation.md):
@@ -625,22 +627,26 @@ private struct AccountStep: View {
         VStack(alignment: .leading, spacing: 12) {
             if let code = m.pendingCode {
                 HStack(alignment: .center, spacing: 18) {
-                    Text(code)
-                        .font(.system(size: 44, weight: .bold, design: .monospaced))
-                        .tracking(5)
-                        .textSelection(.enabled)
-                        .accessibilityLabel("Kopplungscode")
-                        .accessibilityValue(code.map { $0 == "-" ? String(localized: "Strich", comment: "Bedienungshilfen: Bindestrich im Kopplungscode") : String($0) }
-                            .joined(separator: " "))
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(code, forType: .string)
-                        copied = true
-                        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
-                    } label: {
-                        Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(code)
+                            .font(.system(size: 44, weight: .bold, design: .monospaced))
+                            .tracking(5)
+                            .textSelection(.enabled)
+                            .accessibilityLabel("Kopplungscode")
+                            .accessibilityValue(code.map { $0 == "-" ? String(localized: "Strich", comment: "Bedienungshilfen: Bindestrich im Kopplungscode") : String($0) }
+                                .joined(separator: " "))
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(code, forType: .string)
+                            copied = true
+                            Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+                        } label: {
+                            Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .accessibilityHint("Legt den Kopplungscode in die Zwischenablage")
                     }
-                    .accessibilityHint("Legt den Kopplungscode in die Zwischenablage")
+                    Spacer(minLength: 8)
+                    PairingQRCodeView(code: code)
                 }
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -864,6 +870,54 @@ private struct DoneStep: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.08)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.accentColor.opacity(0.25)))
+        }
+    }
+}
+
+/// QR-Code für die schnelle Kopplung mit iPhone/iPad (`aisscoops://link?code=…`, App 1.5).
+private struct PairingQRCodeView: View {
+    let code: String
+    /// Erzeugtes Bild je Code: nicht bei jedem Neuzeichnen neu rechnen
+    @State private var image: (code: String, image: NSImage?)?
+
+    /// Ein gemeinsamer CIContext (teuer anzulegen)
+    private static let context = CIContext()
+
+    private static func makeImage(for code: String) -> NSImage? {
+        let payload = "aisscoops://link?code=\(code)"
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(payload.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 6, y: 6))
+        guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: 112, height: 112))
+    }
+
+    private var qrImage: NSImage? {
+        if let image, image.code == code { return image.image }
+        return Self.makeImage(for: code)
+    }
+
+    var body: some View {
+        content
+            .task(id: code) { image = (code, Self.makeImage(for: code)) }
+    }
+
+    @ViewBuilder private var content: some View {
+        VStack(spacing: 4) {
+            if let img = qrImage {
+                Image(nsImage: img)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 108, height: 108)
+                    .padding(6)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityLabel("QR-Code zum Koppeln mit iPhone oder iPad")
+                Text("Oder scannen")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

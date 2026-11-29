@@ -378,10 +378,44 @@ def test_improve(lucy: str, mila: str, gid: str) -> None:
     idle(lucy)
     ok(db.one("SELECT model FROM routines WHERE id=?", (rid,))["model"] == "claude-haiku-5-5", "nach Freigabe: Modell geändert")
 
+    # Auftrag einer Routine: eigene Art statt Umbau-Anweisungen in der Persönlichkeit
+    char_before = db.bot_row(mila)["character"]
+    out = t["scoop_verbessern"].handler({"name": "Mila", "art": "routine_auftrag", "routine_id": rid, "modus": "ergaenzen",
+                                         "text": "Bei Fehler 429 zweimal nach 15 Minuten erneut versuchen.",
+                                         "begruendung": "Am 20.11. nach Fehler 429 abgebrochen („nochmal“)"})
+    card = last(lucy, "approval")
+    upd = card["meta"]["scoop_update"]
+    ok("Freigabe-Karte" in out and upd["art"] == "routine_auftrag" and upd["before"] == "Bericht"
+       and upd["after"] == "Bericht\n\nBei Fehler 429 zweimal nach 15 Minuten erneut versuchen." and upd["editable"] is True,
+       "Routine-Auftrag: Vorher/Nachher, bearbeitbar")
+    ok(db.one("SELECT prompt FROM routines WHERE id=?", (rid,))["prompt"] == "Bericht", "Routine-Auftrag: vor Freigabe unverändert")
+    decide(card["meta"]["approval_id"], "approve")
+    idle(lucy)
+    ok(db.one("SELECT prompt FROM routines WHERE id=?", (rid,))["prompt"].endswith("15 Minuten erneut versuchen.")
+       and db.bot_row(mila)["character"] == char_before, "Routine-Auftrag geändert, Persönlichkeit unberührt")
+    t["scoop_verbessern"].handler({"name": "Mila", "art": "routine_auftrag", "routine_id": rid, "modus": "ersetzen",
+                                   "text": "Wochenbericht", "begruendung": "Auftrag war unklar formuliert"})
+    decide(last(lucy, "approval")["meta"]["approval_id"], "approve", edits={"after": "Wochenbericht mit Quellen"})
+    idle(lucy)
+    ok(db.one("SELECT prompt FROM routines WHERE id=?", (rid,))["prompt"] == "Wochenbericht mit Quellen",
+       "Routine-Auftrag ersetzt (mit Bearbeitung in der Karte)")
+
+    # Persönlichkeit: nur kurz, ohne Routinen-IDs und Daten
+    n_cards = db.one("SELECT COUNT(*) n FROM approvals")["n"]
+    long_text = "Arbeite den Lead-Check sorgfältig ab. " * 20
+    for bad, why in (({"text": "Routine rt_3526a57b50 auf 9 Uhr setzen", "modus": "ergaenzen"}, "Routinen-IDs"),
+                     ({"text": "Freigegeben am 16.11.2026: genau ein Digest", "modus": "ergaenzen"}, "Datumsangaben"),
+                     ({"text": long_text, "modus": "ersetzen"}, "zu lang")):
+        out = t["scoop_verbessern"].handler({"name": "Mila", "art": "anweisungen", "begruendung": "weil es besser ist", **bad})
+        ok(why in out and "routine_auftrag" in out, f"Persönlichkeit: {why} abgelehnt, Verweis auf routine_auftrag")
+    ok(db.one("SELECT COUNT(*) n FROM approvals")["n"] == n_cards, "abgelehnte Persönlichkeits-Vorschläge: keine Karte")
+
     n_cards = db.one("SELECT COUNT(*) n FROM approvals")["n"]
     for bad, why in (({"name": "Team", "art": "gedaechtnis", "text": "x", "begruendung": "weil es besser ist"}, "Gruppen"),
                      ({"name": "Mila", "art": "gedaechtnis", "text": "x", "begruendung": "kurz"}, "begruendung"),
                      ({"name": "Mila", "art": "routine_modell", "routine_id": "rt_nix", "modell": "wie_scoop",
+                       "begruendung": "weil es besser ist"}, "gibt es bei"),
+                     ({"name": "Mila", "art": "routine_auftrag", "routine_id": "rt_nix", "text": "x",
                        "begruendung": "weil es besser ist"}, "gibt es bei"),
                      ({"name": "Lucy", "art": "gedaechtnis", "text": "x", "begruendung": "weil es besser ist"}, "selbst")):
         ok(why in t["scoop_verbessern"].handler(bad), f"ungültiger Vorschlag abgelehnt ({why})")

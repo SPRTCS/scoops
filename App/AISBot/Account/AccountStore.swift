@@ -290,6 +290,10 @@ final class AccountStore {
     func removeServer(_ server: CloudServer) async throws {
         try await authorized { try await service.removeServer(id: server.id, token: $0) }
         servers.removeAll { $0.id == server.id }
+        // Offline-Verlauf und Warteschlange dieses Servers gehören nicht mehr aufs Gerät
+        let key = OfflineStore.key(cloudServerID: server.id)
+        OfflineCache.clear(server: key)
+        ChatOutbox.clear(server: key)
     }
 
     /// Großbuchstaben, ohne Leer- und Bindestriche (Anzeige z. B. `ABCD-2345`).

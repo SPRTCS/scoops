@@ -8,19 +8,21 @@ import AVFoundation
 
 /// Unterseiten des Profils. `rawValue` = Name für das Startargument `-profilepage` (z. B. `manage,costs`).
 enum ProfilePage: String, Hashable, CaseIterable {
-    case library, model, personality, sharing, guestTools, manage, routines, skills, memory, costs
+    case library, knowledge, model, personality, sharing, guestTools, manage, routines, triggers, skills, memory, costs
     /// Dauerhafte Freigaben: Liste der Werkzeuge bzw. die Freigaben eines Werkzeugs (`ProfileRouter.standingGroup`)
     case standing, standingGroup
 
     var title: String {
         switch self {
         case .library: String(localized: "Bibliothek")
+        case .knowledge: String(localized: "Wissen")
         case .model: String(localized: "Modell", comment: "Profilseite: KI-Modell des Scoops")
         case .personality: String(localized: "Persönlichkeit")
         case .sharing: String(localized: "profile.page.sharing", defaultValue: "Teilen", comment: "Profilseite: Scoop mit anderen teilen (englisch „Sharing“)")
         case .guestTools: String(localized: "Werkzeuge für Geteilte")
         case .manage: String(localized: "Verwalten")
         case .routines: String(localized: "Routinen")
+        case .triggers: String(localized: "Auslöser")
         case .skills: String(localized: "Fähigkeiten")
         case .memory: String(localized: "Gedächtnis")
         case .costs: String(localized: "Kosten")
@@ -31,12 +33,14 @@ enum ProfilePage: String, Hashable, CaseIterable {
     var symbol: String {
         switch self {
         case .library: "books.vertical"
+        case .knowledge: "book.pages"
         case .model: "cpu"
         case .personality: "theatermasks"
         case .sharing: "person.2"
         case .guestTools: "wrench.and.screwdriver"
         case .manage: "slider.horizontal.3"
         case .routines: "clock"
+        case .triggers: "bolt"
         case .skills: "wand.and.stars"
         case .memory: "brain"
         case .costs: "dollarsign.circle"
@@ -50,8 +54,8 @@ enum ProfilePage: String, Hashable, CaseIterable {
         let guest = store.access(for: botID)
         let canEdit = guest.map { $0.role.canEdit } ?? true
         switch self {
-        case .library, .manage, .costs: return true
-        case .model: return guest == nil
+        case .library, .knowledge, .manage, .costs: return true
+        case .model, .triggers: return guest == nil
         case .sharing, .guestTools: return store.canShare(botID)
         case .personality, .routines, .skills, .memory: return canEdit
         case .standing, .standingGroup: return guest == nil
@@ -380,12 +384,14 @@ struct ProfilePageView: View {
     private func content(_ bot: Bot) -> some View {
         switch page {
         case .library: LibraryList(chatID: botID)
+        case .knowledge: KnowledgePage(bot: bot)
         case .model: ProfileModelPage(bot: bot)
         case .personality: ProfilePersonalityPage(bot: bot)
         case .sharing: ProfileSharingPage(bot: bot)
         case .guestTools: GuestToolsSection(bot: bot)
         case .manage: ProfileManagePage(bot: bot)
         case .routines: ProfileRoutinesSection(bot: bot)
+        case .triggers: TriggersPage(bot: bot)
         case .skills: SkillList(botID: botID)
         case .memory: MemoryList(botID: botID)
         case .costs: CostSection(bot: bot)
@@ -581,6 +587,9 @@ struct ProfileSharingPage: View {
     var body: some View {
         ShareSection(bot: bot)
         if store.sharingUnavailableReason == nil {
+            if store.supportsPrivateGuestChats {
+                GuestChatModeSection(bot: bot)
+            }
             GroupedSection(footer: "Welche Werkzeuge Läufe von Gästen nutzen dürfen.") {
                 ProfileNavRow(page: .guestTools, value: GuestToolsSection.summary(store: store, bot: bot), title: String(localized: "Werkzeuge"))
             }
@@ -590,6 +599,7 @@ struct ProfileSharingPage: View {
                 await store.loadBotUsage(botID: bot.id)
             }
             GuestBudgetSection(bot: bot)
+            GuestAboSection(bot: bot)
             CostSection(bot: bot, perPersonOnly: true)
         }
     }
@@ -623,6 +633,9 @@ struct ProfileManagePage: View {
             GroupedSection(dividerInset: 50) {
                 if canEdit {
                     ProfileNavRow(page: .routines, value: ProfileSummary.routines(store: store, botID: bot.id))
+                    if guest == nil, store.supportsTriggers {
+                        ProfileNavRow(page: .triggers)
+                    }
                     ProfileNavRow(page: .skills, value: ProfileSummary.count(store.skills[bot.id]))
                     ProfileNavRow(page: .memory, value: ProfileSummary.count(store.memories[bot.id]))
                 }

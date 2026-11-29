@@ -194,7 +194,8 @@ def main() -> None:
     server.pusher.wake = lambda token, data=None: wakes.append((token, data or {})) or True
 
     print("Grundlagen")
-    ok(tuple(map(int, VERSION.split("."))) >= (1, 18, 0), "Version ab 1.18.0")
+    # Seit 1.5.0 folgt die Server-Version der App (1.5 < 1.18 numerisch): nur das Format prüfen
+    ok(all(part.isdigit() for part in VERSION.split(".")) and len(VERSION.split(".")) == 3, "Versionsnummer x.y.z")
     st = http.get("/api/apple", headers=H).json()
     ok([s["id"] for s in st["services"]] == ["reminders", "calendar", "contacts"], "Mac-Dienste unverändert (alte Apps)")
     ok([s["id"] for s in st["device_services"]] == ["home", "alarms", "location"], "neue Liste device_services")

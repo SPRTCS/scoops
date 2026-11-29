@@ -29,21 +29,13 @@ nonisolated enum SharedKeychain {
     static let accessGroup: String? = nil
     #endif
 
-    /// Team des Projekts (wie bei der Mac-App-Gruppe `MYXQKK3T2Z.com.ais.aisbot`): Rückfall ohne Info.plist-Eintrag
-    static let fallbackPrefix = "MYXQKK3T2Z."
+    /// Team-Präfix (siehe `AppGroup`): aus der Info.plist, Rückfall nur dort
+    static var fallbackPrefix: String { AppGroup.fallbackPrefix }
 
     /// Präfix der Zugriffsgruppe und woher es stammt (`Info.plist` oder Rückfall)
-    static let prefix: (value: String, fromInfoPlist: Bool) = resolvePrefix(
-        Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String)
+    static var prefix: (value: String, fromInfoPlist: Bool) { AppGroup.prefix }
 
-    /// Nimmt das Präfix aus der Info.plist, wenn es nach einer Team-ID aussieht (eingesetzt, nicht leer, endet mit
-    /// Punkt); sonst den Rückfall. Getrennt, damit Tests es ohne Bundle prüfen können.
-    static func resolvePrefix(_ raw: String?) -> (value: String, fromInfoPlist: Bool) {
-        let v = (raw ?? "").trimmingCharacters(in: .whitespaces)
-        let ok = v.count > 1 && v.hasSuffix(".") && !v.contains("$") && !v.contains("(")
-            && v.dropLast().allSatisfy { $0.isLetter || $0.isNumber }
-        return ok ? (v, true) : (fallbackPrefix, false)
-    }
+    static func resolvePrefix(_ raw: String?) -> (value: String, fromInfoPlist: Bool) { AppGroup.resolvePrefix(raw) }
 
     private static func query(account: String, group: String?) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,

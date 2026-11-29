@@ -10,11 +10,7 @@ import Foundation
 /// Render-Version). Ändert sich das Aussehen, entsteht eine neue Datei, und die Zuordnung zeigt sofort darauf.
 nonisolated enum NotificationAvatars {
     /// iOS: `group.com.ais.aisbot`, macOS: Team-präfixierte Gruppe (wie `SharedContainer.appGroup`).
-    #if os(macOS)
-    static let appGroup = "MYXQKK3T2Z.com.ais.aisbot"
-    #else
-    static let appGroup = "group.com.ais.aisbot"
-    #endif
+    static let appGroup = AppGroup.identifier  // iOS group.…, macOS Team-präfixiert (AppGroup)
 
     /// Bei Änderungen am Bildaufbau (Hintergrund, Größe, Ausschnitt) erhöhen, damit alle Bilder neu entstehen.
     static let renderVersion = 2  // 2: Augenstile neu gezeichnet (2026-11)

@@ -17,8 +17,8 @@ private nonisolated func entityImage(chat: SystemChat) -> DisplayRepresentation.
     return DisplayRepresentation.Image(systemName: chat.isGroup ? "person.3.fill" : "face.smiling")
 }
 
-/// Ein eigener Scoop: Auswahl in Widgets und Controls (dort seit jeher gespeichert, der Typname bleibt deshalb).
-/// Kurzbefehle, Siri und Spotlight benutzen `ChatEntity`, die auch Gruppen und geteilte Scoops kennt.
+/// Ein Scoop (eigener oder mit mir geteilter): Auswahl in Widgets und Controls (dort seit jeher gespeichert, der
+/// Typname bleibt deshalb). Kurzbefehle, Siri und Spotlight benutzen `ChatEntity`, die auch Gruppen kennt.
 nonisolated struct ScoopEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Scoop", numericFormat: "\(placeholder: .int) Scoops")
     static let defaultQuery = ScoopQuery()
@@ -62,10 +62,12 @@ nonisolated struct ScoopQuery: EntityStringQuery {
             .map(ScoopEntity.init)
     }
 
-    /// Nur eigene Scoops: Widgets zeigen ausschließlich Scoops des verbundenen Servers.
+    /// Eigene Scoops zuerst, danach die mit mir geteilten (Widgets zeigen beide, docs/system.md).
     func suggestedEntities() async throws -> [ScoopEntity] {
         let directory = SystemDirectory.current()
-        return directory.ordered(directory.scoops.filter { !$0.shared }).map(ScoopEntity.init)
+        let own = directory.ordered(directory.scoops.filter { !$0.shared })
+        let shared = directory.ordered(directory.scoops.filter(\.shared))
+        return (own + shared).map(ScoopEntity.init)
     }
 
     /// Standard: der Haupt-Scoop

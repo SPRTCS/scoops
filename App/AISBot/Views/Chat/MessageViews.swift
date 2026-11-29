@@ -58,7 +58,11 @@ struct MessageRow: View, Equatable {
                 BotBubble(message: message, peerColor: isPeer ? speaker.map { Color(hex: $0.mascot.color) } : nil)
             }
         case .event:
-            if message.meta.kind == "mcp_login", message.meta.mcpServerId != nil {
+            if message.meta.kind == "interactive_card", let card = message.meta.card {
+                InteractiveCardView(message: message, card: card)
+            } else if message.meta.kind == "dry_run", let preview = message.meta.dryRun {
+                DryRunCardView(preview: preview)
+            } else if message.meta.kind == "mcp_login", message.meta.mcpServerId != nil {
                 MCPLoginCard(message: message)
             } else if let fileID = message.meta.fileId {
                 VStack(spacing: 6) {
@@ -254,12 +258,10 @@ struct UserBubble: View {
             if message.meta.edited != nil { EditedLabel() }
             if message.localState == nil { MessageLinkPreview(text: message.text) }
             if message.localState == .failed {
-                Button { store.retry(message) } label: {
-                    Label("Nicht gesendet · Erneut senden", systemImage: "exclamationmark.arrow.circlepath")
-                        .appFont(12, weight: .medium)
-                        .foregroundStyle(theme.danger)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { unsentButtons }
+                    VStack(alignment: .trailing, spacing: 6) { unsentButtons }
                 }
-                .buttonStyle(.plain)
             } else if message.localState == .sending {
                 Text("Wird gesendet …")
                     .appFont(11)
@@ -268,6 +270,24 @@ struct UserBubble: View {
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .animation(.smooth(duration: 0.2), value: message.localState)
+    }
+
+    /// „Erneut senden“ und „Verwerfen“ unter einer nicht gesendeten Nachricht (auch aus der Offline-Warteschlange)
+    @ViewBuilder private var unsentButtons: some View {
+        Button { store.retry(message) } label: {
+            Label(store.isQueuedOffline(message) ? "Wartet auf Verbindung · Jetzt senden" : "Nicht gesendet · Erneut senden",
+                  systemImage: "exclamationmark.arrow.circlepath")
+                .appFont(12, weight: .medium)
+                .foregroundStyle(theme.danger)
+        }
+        .buttonStyle(.plain)
+        Button(role: .destructive) { withAnimation(.smooth(duration: 0.2)) { store.discardUnsent(message) } } label: {
+            Label("Verwerfen", systemImage: "trash")
+                .appFont(12, weight: .medium)
+                .foregroundStyle(theme.textSecondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Entfernt die nicht gesendete Nachricht")
     }
 
     private func jumpToOriginal() {
@@ -447,6 +467,11 @@ struct StatusRow: View {
     /// Durch einen Server-Neustart abgebrochen (v1.10)
     private var interrupted: Bool { state == "stopped" && message.meta.interrupted == true }
     private var lines: [String] { message.meta.lines ?? [] }
+    /// Was das Modell gerade denkt (Server 1.42.1): nur der neueste Gedanke, nur während des Laufs
+    private var thought: String? {
+        guard running, let t = message.meta.thought, !t.isEmpty else { return nil }
+        return t
+    }
     /// Hintergrund-Aufgabe (Aufgabenmodus, v1.19)
     private var task: MessageMeta.TaskInfo? { message.meta.task }
     private var waiting: Bool { running && task?.state == "waiting" }
@@ -574,6 +599,15 @@ struct StatusRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            // Immer an derselben Stelle unter dem Kopf: der neueste Gedanke, ein neuer ersetzt ihn
+            if let thought {
+                ThoughtRow(text: thought, lineLimit: expanded ? 4 : 2)
+                    .padding(.leading, 7)
+                    .contentTransition(.opacity)
+                    .animation(.smooth(duration: 0.25), value: thought)
+                    .transition(.opacity)
+            }
 
             if expanded {
                 VStack(alignment: .leading, spacing: 6) {

@@ -163,6 +163,9 @@ def _fn(schema: dict) -> dict:
 
 
 class OpenAIEngine:
+    # OpenAI lehnt Reasoning-Zusammenfassungen ohne verifizierte Organisation ab (400): dann für diesen Prozess aus
+    no_summaries = False
+
     def __init__(self, claude_engine: Engine):
         self.claude = claude_engine
         self.http = httpx.Client(timeout=httpx.Timeout(300, connect=15))
@@ -203,6 +206,7 @@ class OpenAIEngine:
         max_steps: int = MAX_STEPS,
         holder: str = "cli",
         on_line: Callable[[str], None] | None = None,
+        on_thought: Callable[[str], None] | None = None,
         cancel: threading.Event | None = None,
         hub=None,
         allow_computer: bool = True,
@@ -339,12 +343,21 @@ class OpenAIEngine:
                     stop_reason = "stopped"
                     break
                 step += 1
+                reasoning = {"effort": effort}
+                if on_thought and not OpenAIEngine.no_summaries:
+                    reasoning["summary"] = "auto"  # Denk-Zusammenfassungen für die Statuskarte (thoughts.py)
                 body = {"model": model, "instructions": instructions, "input": _api_input(inp), "tools": tools + esc_tool(),
-                        "reasoning": {"effort": effort}, "store": False, "include": ["reasoning.encrypted_content"]}
+                        "reasoning": reasoning, "store": False, "include": ["reasoning.encrypted_content"]}
                 if compact_threshold:
                     body["context_management"] = [{"type": "compaction", "compact_threshold": compact_threshold}]
                 r = self._post(key, body, cancel)
                 d = r.json()
+                if r.status_code == 400 and "summary" in reasoning and "summar" in str(d.get("error", {}).get("message", "")).lower():
+                    # Zusammenfassungen brauchen bei OpenAI eine verifizierte Organisation: ab jetzt ohne
+                    OpenAIEngine.no_summaries = True
+                    body["reasoning"] = {"effort": effort}
+                    r = self._post(key, body, cancel)
+                    d = r.json()
                 if r.status_code != 200:
                     raise RuntimeError(f"OpenAI {r.status_code}: {d.get('error', {}).get('message', d)}")
                 u = d.get("usage") or {}
@@ -358,6 +371,13 @@ class OpenAIEngine:
                     on_usage(usage)
                 out = d.get("output", [])
                 inp += out
+                if on_thought:
+                    for o in out:
+                        if o.get("type") == "reasoning":
+                            text = "\n\n".join(s.get("text", "") for s in (o.get("summary") or [])
+                                                if isinstance(s, dict) and s.get("text"))
+                            if text.strip():
+                                on_thought(text)
                 if any("compaction" in str(o.get("type", "")) for o in out):
                     line(tx("Fasst den bisherigen Verlauf zusammen"))
                     _prune_before_compaction(inp)

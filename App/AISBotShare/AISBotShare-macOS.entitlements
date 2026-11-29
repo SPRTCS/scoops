@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>MYXQKK3T2Z.com.ais.aisbot</string>
+		<string>$(TeamIdentifierPrefix)com.ais.aisbot</string>
 	</array>
 </dict>
 </plist>

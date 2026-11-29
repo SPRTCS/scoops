@@ -486,6 +486,35 @@ struct GuestToolsSection: View {
     }
 }
 
+/// Gäste über das KI-Abo des Inhabers (Server-Einstellung pro Scoop, Standard aus), auf der Profilseite „Teilen“.
+/// Bewusste Entscheidung des Inhabers: Die Bedingungen der Abos erlauben nur die eigene Nutzung.
+struct GuestAboSection: View {
+    let bot: Bot
+    @Environment(AppStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    private var isOn: Bool { store.sharingSettings[bot.id]?.guestAbo ?? false }
+
+    var body: some View {
+        GroupedSection(String(localized: "KI-Abo für Gäste"),
+                       footer: String(localized: "Gäste laufen dann über dein Claude- bzw. ChatGPT-Abo statt über den API-Schlüssel und kosten dich nichts extra; das Tageslimit gilt nur noch für API-Kosten (z. B. wenn das Abo-Limit erreicht ist). Achtung: Die Abo-Bedingungen von Anthropic und OpenAI erlauben nur die eigene Nutzung. Wenn andere über dein Abo laufen, riskierst du eine Sperre deines Kontos. Wirkt nur, wenn unter Einstellungen → KI-Abos ein Abo aktiv ist.")) {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2.badge.key").appFont(15, weight: .medium)
+                    .foregroundStyle(theme.textSecondary).scaledFrame(width: 22)
+                Text("Gäste über mein Abo").appFont(15).foregroundStyle(theme.textPrimary)
+                Spacer(minLength: 8)
+                Toggle("Gäste über mein Abo", isOn: Binding(get: { isOn }, set: { on in
+                    Task { await store.setGuestAbo(on, botID: bot.id) }
+                }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(theme.accent)
+            }
+            .groupedRow(vertical: 6)
+        }
+    }
+}
+
 /// Tageslimit pro Gast (Server-Einstellung pro Scoop), auf der Profilseite „Teilen“.
 struct GuestBudgetSection: View {
     let bot: Bot
@@ -523,6 +552,38 @@ struct GuestBudgetSection: View {
                 guard !Task.isCancelled else { return }
                 await store.setGuestBudget(value, botID: bot.id)
             }
+        }
+    }
+}
+
+/// Chat-Modus für geteilte Scoops (App 1.5): gemeinsamer Verlauf oder eigener privater Chat pro Gast.
+struct GuestChatModeSection: View {
+    let bot: Bot
+    @Environment(AppStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    private var currentMode: String {
+        store.sharingSettings[bot.id]?.chatMode ?? "shared"
+    }
+
+    var body: some View {
+        GroupedSection(String(localized: "Chat-Modus für Gäste"),
+                       footer: currentMode == "private"
+                           ? String(localized: "Jeder Gast hat einen eigenen Verlauf mit \(bot.name). Gäste sehen weder deine Nachrichten noch die anderer Gäste; das Wissen des Scoops teilen alle.")
+                           : String(localized: "Alle Gäste und du schreiben im selben Verlauf mit \(bot.name).")) {
+            Picker("Chat-Modus", selection: Binding(
+                get: { currentMode },
+                set: { mode in
+                    guard mode != currentMode else { return }
+                    Task { await store.setSharingChatMode(mode, botID: bot.id) }
+                }
+            )) {
+                Text("Gemeinsamer Chat").tag("shared")
+                Text("Eigener Chat pro Person").tag("private")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .groupedRow()
         }
     }
 }

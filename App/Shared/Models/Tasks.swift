@@ -45,6 +45,8 @@ nonisolated struct BotTask: Codable, Hashable, Identifiable, Sendable {
     var fileItems: [LibraryFile]?
     /// Nur im Detail: Schritt-Verlauf wie in der Statuskarte
     var lines: [String]?
+    /// Nur im Detail, solange die Aufgabe läuft: aktueller Gedanke des Modells (Server 1.42.1)
+    var thought: String?
     var createdAt: Date?
     var startedAt: Date?
     var finishedAt: Date?
@@ -58,6 +60,13 @@ nonisolated struct BotTask: Codable, Hashable, Identifiable, Sendable {
     var routineTitle: String?
     /// v1.29: Rechner-Zugriff der Aufgabe (Modus des Scoops, Bereich der Aufgabe bzw. des Scoops)
     var access: TaskAccess? = nil
+    /// v1.5: Aufgaben-Kette („Danach weitergeben an …“)
+    var nextBotId: String? = nil
+    var nextBotName: String? = nil
+    var nextPrompt: String? = nil
+    var nextMode: String? = nil
+    var parentTaskId: String? = nil
+    var childTaskId: String? = nil
 
     var isRoutine: Bool { routineId != nil }
 

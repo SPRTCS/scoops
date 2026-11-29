@@ -92,6 +92,18 @@ werden.
   die Karte).
 - Statuszeile im Chat: „Nutzt Qonto“.
 
+## Hängende Server (28.11.2026, Server 1.41)
+
+Vor jedem Lauf holt der Server die Werkzeuglisten aller MCP-Server (30 min zwischengespeichert). Die eingebauten
+MCP-Server von Keynote, Numbers und Pages antworteten zeitweise gar nicht; mit 120 s Wartezeit je Server begann ein
+Scoop erst nach rund 6 Minuten, und der Stopp-Knopf griff erst danach. Jetzt (`mcp_client.py`):
+
+- Werkzeugliste mit höchstens `LIST_TIMEOUT` (10 s), alle Server gleichzeitig.
+- Nach einem Fehler `FAIL_BACKOFF` (2 min) lang keine neue Anfrage: die letzte bekannte Liste gilt, sonst fehlt der
+  Server in diesem Lauf.
+- Abgelaufene Sitzung (HTTP 404 „unknown or missing session“): einmal neu verbinden statt dauerhaft zu scheitern.
+- Test: `tests/test_custom_mcp.py` (Abschnitt „Hängender MCP-Server“).
+
 ## Sicherheit
 
 - **Schreibende Werkzeuge** (alles ohne `readOnlyHint: true`) laufen über `custom_mcp.ApprovalGate`: Statt

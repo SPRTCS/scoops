@@ -18,6 +18,9 @@ final class GuestConnection {
     var hadConnection = false
     /// Geräte-Token, die dieser Server schon kennt
     var registeredTokens: Set<String> = []
+    /// Fähigkeiten des Admin-Servers für Gäste (`GET /api/shared/me`, App 1.5). Gäste dürfen `/api/health` nicht
+    /// fragen; fehlt ein Feld (älterer Server), blendet die App die Funktion für diesen Scoop aus.
+    var health: Health?
 
     init(serverID: String, baseURL: URL?, service: BotService) {
         self.serverID = serverID
@@ -255,6 +258,9 @@ extension AppStore {
                 status: 0, message: String(localized: "Der Server antwortet nicht."))) { try await connection.service.bots() }
             guard guestConnections[serverID] === connection else { return }
             for b in loaded where ids.contains(b.id) { applySharedBot(b) }
+            if let me = try? await (connection.service as? GuestCapabilityService)?.guestHealth() {
+                connection.health = me
+            }
             guestStates[serverID] = .online
             // Anzeigenamen der Modelle dieses Servers (Server 1.34), ohne die eigene Auswahl zu ändern
             if let other = try? await connection.service.models() { ModelCatalogStore.shared.absorbLabels(from: other) }
@@ -302,6 +308,7 @@ extension AppStore {
         case .messageUpdated(let m):
             guard ids.contains(m.chatId) else { return }
             upsert(m)
+            if m.meta.task != nil { taskBoard.applyStatus(m) }
             if m.role == .status, !m.isRunning { setTyping(chatID: m.chatId, member: m.meta.authorId ?? m.chatId, false) }
             if let i = sharedBots.firstIndex(where: { $0.id == m.chatId }), sharedBots[i].lastMessage?.id == m.id {
                 sharedBots[i].lastMessage = m
@@ -324,6 +331,10 @@ extension AppStore {
             computer = c
         case .skillUpdated, .skillDeleted, .routineUpdated:
             apply(event)
+        case .taskUpdated(let t):
+            // Board (Server 1.41): Aufgaben im Chat eines geteilten Scoops
+            guard ids.contains(t.chatId) else { return }
+            taskBoard.applyShared(t, botID: t.chatId)
         case .unknown(let type) where type == "share.updated":
             // Rechte geändert: Verzeichnis und Scoop-Daten neu laden
             Task {
@@ -557,6 +568,13 @@ extension AppStore {
     func setGuestTools(_ tools: GuestTools, botID: String) async {
         sharingSettings[botID]?.guestTools = tools
         await updateBot(botID, BotPatch(guestTools: tools))
+        await loadSharingSettings(botID: botID)
+    }
+
+    /// Gäste über das KI-Abo des Inhabers laufen lassen (Server-Einstellung pro Scoop, Standard aus).
+    func setGuestAbo(_ on: Bool, botID: String) async {
+        sharingSettings[botID]?.guestAbo = on
+        await updateBot(botID, BotPatch(guestAbo: on))
         await loadSharingSettings(botID: botID)
     }
 

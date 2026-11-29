@@ -104,7 +104,7 @@ struct ChatFindBar: View {
             focused = true
         }
         #if os(iOS)
-        .onChange(of: focused) { _, isFocused in store.keyboardVisible = isFocused }
+        .onChange(of: focused) { _, isFocused in store.setKeyboardVisible(isFocused) }
         #endif
         .onChange(of: find.text) { _, text in
             find.model.update(text, chatID: chatID, limit: ChatFindState.limit, store: store)

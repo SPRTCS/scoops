@@ -39,10 +39,12 @@ nonisolated struct BotPatch: Encodable, Sendable {
     var canReview: Bool?
     /// v1.29: Rechner-Zugriff (Modus, Standard-Bereich, Projektordner; nur Admin)
     var computerAccess: ScoopAccess?
+    /// Gäste über das KI-Abo des Inhabers (Server 1.5, nur Admin)
+    var guestAbo: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case name, label, mascot, character, model, pinned, section, voice, primary, computerNode, guestTools, guestBudget
-        case canReview, computerAccess
+        case canReview, computerAccess, guestAbo
     }
 
     func encode(to encoder: Encoder) throws {
@@ -61,6 +63,7 @@ nonisolated struct BotPatch: Encodable, Sendable {
         try c.encodeIfPresent(computerNode, forKey: .computerNode)
         try c.encodeIfPresent(guestTools, forKey: .guestTools)
         try c.encodeIfPresent(guestBudget, forKey: .guestBudget)
+        try c.encodeIfPresent(guestAbo, forKey: .guestAbo)
         if let section {
             if let value = section { try c.encode(value, forKey: .section) } else { try c.encodeNil(forKey: .section) }
         }
@@ -123,6 +126,9 @@ nonisolated struct OutgoingMessage: Encodable, Sendable {
     var replyTo: String? = nil
     /// v1.22: Termin/Modell für „/aufgabe …“ (wird als `task` gesendet)
     var task: TaskOptions? = nil
+    /// App 1.5: Kennung der lokalen Blase (`client_id`). Der Server liest nur bekannte Felder (`body: dict`) und
+    /// ignoriert es; es kennzeichnet Wiederholungen aus der Offline-Warteschlange.
+    var clientId: String? = nil
 }
 
 /// Gerät für Push registrieren (POST /api/devices).

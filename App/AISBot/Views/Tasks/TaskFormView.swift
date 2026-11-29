@@ -17,6 +17,12 @@ struct TaskFormView: View {
     @State private var model: String?
     /// v1.29: Bereich am Mac (`nil` = wie Scoop)
     @State private var access: TaskAccessChoice?
+    /// v1.5: Aufgaben-Kette („Danach weitergeben an …“)
+    @State private var nextBotID = ""
+    @State private var nextPrompt = ""
+    @State private var nextMode = "after_accept"
+    /// Scoops mit Aufgabenmodus (`nil` = alle bzw. unbekannt); nur sie können eine Kette übernehmen
+    @State private var taskScoops: Set<String>?
     @State private var saving = false
     @State private var prepared = false
     @FocusState private var promptFocused: Bool
@@ -79,6 +85,10 @@ struct TaskFormView: View {
                                 TaskScopeMenu(choice: $access, bot: actor)
                             }
                         }
+                    }
+                    if store.supportsTaskChains && store.bots.count > 1 {
+                        chainSection
+                            .task { taskScoops = try? await (store.service as? APIClient)?.taskModeScoops() }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -168,6 +178,49 @@ struct TaskFormView: View {
         return startMode.saveTitle
     }
 
+    private var chainSection: some View {
+        let others = store.bots.filter { $0.id != actorID }
+        // Nur Scoops mit Aufgabenmodus können die Folgeaufgabe übernehmen; ein schon gewählter bleibt sichtbar
+        let chainCandidates = others.filter { taskScoops?.contains($0.id) ?? true || $0.id == nextBotID }
+        let excluded = others.filter { !chainCandidates.contains($0) }.map(\.name)
+        var footer = nextBotID.isEmpty
+            ? String(localized: "Optional: Gibt das Ergebnis automatisch als neue Aufgabe an einen anderen Scoop weiter.")
+            : String(localized: "Das Ergebnis und alle Ergebnisdateien dieser Aufgabe werden an den nächsten Scoop übergeben.")
+        if !excluded.isEmpty {
+            let names = excluded.formatted(.list(type: .and))
+            footer += " " + String(localized: "Ohne Aufgabenmodus und daher nicht wählbar: \(names).")
+        }
+        return GroupedSection(String(localized: "Danach weitergeben"), footer: footer) {
+            GroupedLabelRow(icon: "arrow.triangle.branch", title: "Weiter an Scoop") {
+                Picker("Weiter an Scoop", selection: $nextBotID) {
+                    Text("Nicht weitergeben").tag("")
+                    ForEach(chainCandidates) { b in
+                        Text(b.name).tag(b.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .tint(theme.textSecondary)
+            }
+            if !nextBotID.isEmpty {
+                TextField("Folgeauftrag (optional)", text: $nextPrompt, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(2...6)
+                    .appFont(14.5)
+                    .groupedRow(vertical: 10)
+                GroupedLabelRow(icon: "checkmark.seal", title: "Übergabe") {
+                    Picker("Übergabe", selection: $nextMode) {
+                        Text("Nach Abnahme").tag("after_accept")
+                        Text("Sofort wenn fertig").tag("immediate")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(theme.textSecondary)
+                }
+            }
+        }
+    }
+
     private func prepare() {
         guard !prepared else { return }
         prepared = true
@@ -180,6 +233,9 @@ struct TaskFormView: View {
             date = t.scheduledAt ?? TaskSchedule.defaultDate()
             model = t.modelChoice
             if let a = t.access, a.custom == true { access = TaskAccessChoice(scope: a.scope, folders: a.folders) }
+            nextBotID = t.nextBotId ?? ""
+            nextPrompt = t.nextPrompt ?? ""
+            nextMode = t.nextMode ?? "after_accept"
             return
         }
         startMode = request.backlog ? .open : (request.scheduled ? .scheduled : .now)
@@ -199,17 +255,27 @@ struct TaskFormView: View {
         defer { saving = false }
         let p = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nb = nextBotID.isEmpty ? nil : nextBotID
+        let np = nextPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nm = nb == nil ? nil : nextMode
         if let task = editing {
             let patch = TaskPatch(title: t.isEmpty ? nil : t, prompt: p, model: model ?? TaskPatch.sameAsScoop,
                                   scheduledAt: startMode == .scheduled ? date : nil,
                                   backlog: startMode == .open && !task.isOpen ? true : nil,
-                                  access: actor?.computerAccess == nil ? nil : (access ?? .sameAsScoop))
+                                  access: actor?.computerAccess == nil ? nil : (access ?? .sameAsScoop),
+                                  nextBotId: store.supportsTaskChains ? (nb ?? "") : nil,
+                                  // Geleert: "" schicken, sonst bliebe der alte Folgeauftrag stehen
+                                  nextPrompt: nb == nil ? nil : np,
+                                  nextMode: nm)
             if await board.update(task.id, patch: patch) { dismiss() }
             return
         }
         let draft = TaskDraft(chatId: chatID, actorId: actorID, prompt: p, title: t.isEmpty ? nil : t, model: model,
                               scheduledAt: startMode == .scheduled ? date : nil, backlog: startMode == .open ? true : nil,
-                              access: access)
+                              access: access,
+                              nextBotId: nb,
+                              nextPrompt: nb == nil || np.isEmpty ? nil : np,
+                              nextMode: nm)
         if let created = await board.create(draft) {
             if created.isOpen {
                 store.showToast(String(localized: "Unter „Offen“ gesammelt"))

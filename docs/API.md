@@ -50,6 +50,10 @@ Vertrag zwischen Bot-Server (Python, läuft auf dem Agenten-Air) und der App (Sw
    "uses_computer": true, "model": "claude-haiku-5-5", "cost_usd": 0.0021, "started_at": "…", "finished_at": "…"}
   ```
   Darstellung: eine ruhige, einklappbare Zeile („Mila arbeitet … · 3 Schritte“ bzw. „Fertig · 12 s“). Solange `uses_computer` und `running`: Live-Miniatur des Bot-Bildschirms.
+  Seit Server 1.42.1 zusätzlich `meta.thought` (String, optional): der aktuelle Gedanke des Modells (Denk-Zusammenfassung
+  von Claude bzw. OpenAI), nur während des Laufs; jeder neue ersetzt den vorigen, am Ende wird er entfernt (kein Verlauf).
+  Zählt nicht als Schritt. Die App zeigt ihn klein mit Gehirn-Symbol unter dem Kopf der Karte. Aufgaben-Details
+  (`GET /api/tasks/{id}`) liefern ihn als `thought`, solange die Aufgabe läuft. Code: `thoughts.py`.
 - `approval`: Freigabe-Karte. `meta`: `{"approval_id": "a_1", "title": "Mail an Jonas senden", "details": "Betreff …\n\nText …", "state": "pending|approved|declined"}`. Buttons „Freigeben“ / „Ablehnen“ solange `pending`.
 
 ### Memory
@@ -1175,3 +1179,77 @@ Vollständig in [`sprache.md`](sprache.md) (Vertrag, Glossar, was die App selbst
 - **Start-Scoop:** Die Begrüßung trägt `meta.welcome = true` (sprachunabhängig, für die Einführung der App) und folgt
   der Sprache des Inhabers, solange niemand mit dem Start-Scoop geschrieben hat.
 - **Modellkatalog:** Einträge dürfen `hint_en` haben; `/api/models` liefert `hint` in der Sprache der Anfrage.
+
+---
+
+## App 1.5 (Server ab 1.5)
+
+Server-Version 1.5.0. Überblick in [`neu-in-1.5.md`](neu-in-1.5.md), Detailplan in [`plan-1.5.md`](plan-1.5.md).
+
+- **`GET /api/health`** meldet zusätzlich die Fähigkeiten: `"triggers": true`, `"braindump": true`, `"interactive_cards": true`, `"task_chains": true`, `"dry_run": true`, `"task_diffs": true`, `"knowledge": true`, `"template_gallery": true`, `"private_guest_chats": true` sowie `"trigger_kinds": ["webhook", "folder"]` (anlegbare Auslöser-Arten).
+- **`GET /api/shared/me`** meldet Gästen zusätzlich `"interactive_cards": true`, `"knowledge": true`, `"private_guest_chats": true`.
+
+### Ereignis-Auslöser (`Server/src/aisbot/triggers.py`)
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| GET | `/api/bots/{bot_id}/triggers` | Alle Auslöser eines Scoops (nur Inhaber) |
+| POST | `/api/bots/{bot_id}/triggers` | Auslöser anlegen (`kind`: `webhook` \| `folder`, `title`, `prompt`, `config` mit optional `as_task` und `daily_limit`); bei `webhook` kommt `secret` einmalig in der Antwort. `event` → 400 (noch keine Ereignisquelle) |
+| PATCH | `/api/triggers/{tid}` | Auslöser ändern (`enabled`, `title`, `prompt`, `config`) |
+| DELETE | `/api/triggers/{tid}` | Auslöser löschen |
+| POST | `/api/hooks/{tid}` | Öffentlicher Webhook-Eingang (ohne Benutzer-Auth). Geheimnis nur im Header `X-Scoops-Secret` oder `Authorization: Bearer <secret>` (kein `?secret=` mehr), zeitkonstant gegen den SHA-256-Hash geprüft, **bevor** Daten gelesen werden. Antworten: 401 falsches/fehlendes Geheimnis oder unbekannter Auslöser, 409 pausiert oder Aufgabenmodus aus (erst nach gültigem Geheimnis), 410 Scoop gelöscht, 413 mehr als 16 KB (schon beim Streamen), 429 Rate-Limit (30 je 5 min) |
+
+- **Auslöser-Läufe** behandeln die Ereignis-Daten als nicht vertrauenswürdig: nur lesende Werkzeuge, dazu Freigabe-Karten (`freigabe_anfordern`, `mail_vorbereiten`, `anrufen`) und Bibliothek; schreibende MCP-/App-Aufrufe werden zu Freigabe-Karten (ohne Dauerfreigabe), kein Rechner. Mit `as_task` entsteht eine Aufgabe in „Offen“ (`state = "open"`), die erst der Inhaber startet.
+- **Tageslimit** je Auslöser `config.daily_limit` (Standard 50, 1–500). Ist es erreicht, antwortet das Auslösen mit `{"ok": false, "limited": true}` und der Chat bekommt einmal am Tag einen Hinweis (`meta.trigger_limit`).
+- **Ordner-Auslöser:** vorhandene Dateien (auch nach Pfad-/Musterwechsel per `PATCH`) lösen nichts aus; Änderungen, die der Scoop während des eigenen Laufs macht, ebenfalls nicht. Mindestens 60 s zwischen zwei Läufen, höchstens 12 pro Stunde; bei mehr als 5000 Dateien zählen die neuesten.
+
+### Braindump (`Server/src/aisbot/braindump.py`)
+
+- `POST /api/braindump/analyze` `{"text": "…"}` → zerlegt freien Text oder transkribierte Sprachnotizen in strukturierte Vorschläge `{"items": [{"id", "kind", "title", "prompt", "bot_id", "bot_name", "scheduled_at", "schedule"}]}`.
+- `POST /api/braindump/commit` `{"items": […], "client_key": "…"}` → legt bestätigte Vorschläge als Aufgaben, Routinen oder Notizen an → `{"ok", "total", "created": {…}, "created_item_ids", "skipped_item_ids", "failed": [{"id", "kind", "title", "error"}]}`. Schlägt ein Eintrag fehl, bleiben die übrigen angelegt und die Antwort ist trotzdem 200 (`ok: false`). Mit gleichem `client_key` (z. B. eine UUID pro Braindump) ist das Anlegen wiederholbar: Schon angelegte Einträge (nach `id`) werden übersprungen. Erinnerungszeiten (`when`, auch UTC) speichert der Server in Serverzeit.
+
+### Interaktive Antwort-Karten (`Server/src/aisbot/interactive_cards.py`)
+
+- Ereignis-Nachrichten (`role = "event"`) können `meta.card = {"kind": "choice"|"checklist"|"slots", "title", "items": [{"id", "label", "subtitle", "checked"}], "multi", "submitted", "selected_ids"}` tragen.
+- `POST /api/cards/{mid}/interact` `{"item_id": "…"}` (Checkliste umschalten) oder `{"selected_ids": […]}` (Auswahl/Termin absenden) → aktualisierte `Message` (Inhaber und berechtigte Gäste).
+
+### Aufgaben-Ketten (`Server/src/aisbot/tasks.py`)
+
+- `POST /api/tasks`, `POST /api/bots/{bot_id}/tasks` und `PATCH /api/tasks/{id}` akzeptieren optional `next_bot_id`, `next_prompt` und `next_mode` (`"after_accept"` \| `"immediate"`). Bei `PATCH` bleibt ein fehlendes Feld unverändert; `"next_prompt": ""` (oder `null`) leert den Folgeauftrag, `"next_bot_id": ""` löst die Kette.
+- `BotTask` trägt zusätzlich `next_bot_id`, `next_bot_name`, `next_prompt`, `next_mode`, `parent_task_id`, `child_task_id`.
+
+### Probelauf / Dry-Run (`Server/src/aisbot/dry_run.py`)
+
+- `POST /api/routines/{rid}/dry-run` und `POST /api/bots/{bot_id}/dry-run` (`{"prompt": "…"}`) starten einen Lauf mit `dry_run = true`. Nur lesende Werkzeuge laufen echt (Suchen, Lesen, Composio-Werkzeuge wie `…_FETCH_…`/`…_LIST_…`, MCP-Werkzeuge mit `readOnlyHint`); jedes andere Werkzeug (Mail, Posten, Gedächtnis, Routinen, Aufgaben, andere Scoops, Dateien, Auslöser, schreibende MCP-/App-Aufrufe) wird nicht ausgeführt, sondern als Aktion in der Vorschaukarte (`meta.dry_run.actions`) vorgemerkt. Kein Rechner. Der Probelauf-Zustand gehört zum Lauf: Freigaben einer echten Aufgabe im selben Chat bleiben echt. In der Warteschlange wird ein Probelauf nie mit einem normalen Lauf zusammengefasst.
+
+### Datei-Diff & Rückgängig (`Server/src/aisbot/task_snapshots.py`)
+
+- `GET /api/tasks/{id}/changes` → `{"task_id", "available", "files": [{"path", "status": "added"|"modified"|"deleted", "diff", "binary", "size_before", "size_after", "rolled_back"}]}`.
+- `POST /api/tasks/{id}/rollback` → stellt alle geänderten/gelöschten Dateien aus der Basis-Sicherung der Aufgabe wieder her und entfernt neu angelegte: `{"ok", "removed", "restored", "skipped", "rolled_back_at"}`. Die Sicherung liegt im Datenordner des Servers (`data/task-snapshots/`), nicht im Arbeitsordner der Aufgabe; Pfade, die aus dem Arbeitsordner hinausführen (absolut, `..`, Symlinks), werden übersprungen (`skipped`). 409, solange die Aufgabe läuft.
+
+### Wissensbasis (`Server/src/aisbot/knowledge.py`)
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| GET | `/api/bots/{bot_id}/knowledge` | Alle Einträge (Inhaber & geteilte Gäste) |
+| POST | `/api/bots/{bot_id}/knowledge/note` | Notiz anlegen (`title`, `text`, `tags`) |
+| POST | `/api/bots/{bot_id}/knowledge/url` | Webseite laden und indexieren (`url`, `title`, `tags`) |
+| POST | `/api/bots/{bot_id}/knowledge/file` | Datei/PDF hochladen (`X-Filename`, rohe Bytes) |
+| GET | `/api/bots/{bot_id}/knowledge/search?q=…&limit=5` | Hybrid-Suche (FTS5 + TF-IDF) |
+| DELETE | `/api/bots/{bot_id}/knowledge/{kid}` | Eintrag löschen (nur Inhaber/Edit-Rolle) |
+
+- Ohne FTS5 in der SQLite (manche Linux-Builds) startet die Wissensbasis trotzdem; die Suche nutzt dann nur das TF-IDF-Scoring.
+- `DELETE /api/bots/{id}` entfernt seit 1.5 auch die Auslöser, die Wissensbasis (samt Index und Dateien) und die privaten Gast-Chats des Scoops.
+- Webseiten (`kind: "url"`, auch beim Neu-Indexieren) lädt der Server nur über http/https von öffentlichen Adressen: private, Loopback-, Link-Local-, CGNAT- und Metadaten-Adressen sind nach der Namensauflösung gesperrt, jede Weiterleitung wird neu geprüft (höchstens 5), höchstens 5 MB → sonst 400. PDF-Text wird mit Obergrenze entpackt (8 MB je Stream, 40 MB je Datei, 500 000 Zeichen Text).
+
+### Vorlagen-Galerie (`Server/src/aisbot/gallery.py`)
+
+- `GET /api/templates/gallery` → `{"items": [{"id", "name", "category", "description", "mascot", "template"}]}` mit 7 kuratierten `.scoop`-Vorlagen (nur Inhaber).
+
+### Private Gast-Chats (`Server/src/aisbot/sharing.py`)
+
+- `GET`/`PATCH /api/bots/{id}/sharing-settings` unterstützt zusätzlich `"chat_mode": "shared" | "private"`.
+- Im Modus `"private"` erhält jeder Gast automatisch eine eigene interne Chat-ID `p_<bot_id>__<user_id>` für Nachrichten, Verlauf, Lesen, Antworten, Bibliothek (`/api/chats/{bot_id}/files`), Suche (`/api/search`, `/api/chats/{bot_id}/messages/around/{mid}`) und Stopp (`POST /api/bots/{bot_id}/stop`); die App adressiert weiter `{bot_id}`, Antworten nennen ebenfalls die `bot_id`. Die Wissensbasis des Scoops bleibt geteilt.
+- Nachrichten und Dateien eines privaten Chats (`/api/messages/{mid}…`, `/api/cards/{mid}/interact`, `/api/files/{fid}`) erreicht nur der Gast, dem der Chat gehört (sonst 403).
+- Push: Antworten gehen nur an die Geräte dieses Gasts (`notify_users`), nie an den Inhaber. `merken` speichert in privaten Gast-Läufen nichts (das Gedächtnis des Scoops gilt für alle Gäste).
+

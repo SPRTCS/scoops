@@ -103,7 +103,7 @@ class FakeThread:
     def __init__(self, client: FakeClient, id: str):
         self._client, self.id = client, id
 
-    def turn(self, items, effort=None):
+    def turn(self, items, effort=None, summary=None):
         return FakeHandle(self._client, items)
 
 

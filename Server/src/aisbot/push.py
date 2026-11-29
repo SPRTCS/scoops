@@ -4,7 +4,7 @@ Zwei Wege (Transport), automatisch gewählt:
 
 1. **direkt** – ein eigener APNs-Schlüssel ist hinterlegt (nur Armans Server):
    - Schlüsselbund: Dienst `ais-bot-apns`, Konto `p8` (Inhalt der .p8-Datei)
-   - config.json: `apns_key_id` (10 Zeichen), optional `apns_team_id` (Standard MYXQKK3T2Z)
+   - config.json: `apns_key_id` (10 Zeichen) und `apns_team_id` (Team des Schlüssels; fehlt es, kein direkter Weg)
    Token-Authentifizierung (JWT ES256), HTTP/2 direkt zu Apple – wie bisher.
 2. **Relay** – kein eigener Schlüssel, aber mit einem AIS-Scoops-Konto gekoppelt (cloud.py): Versand über
    AIS Scoops Cloud (Convex, `/push/*`, siehe docs/accounts.md „Push-Relay“). Convex hält den Schlüssel, prüft
@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import base64
 import json
-import subprocess
 import threading
 import time
 
@@ -238,14 +237,16 @@ class Pusher:
     # -- Transport wählen ------------------------------------------------------------
     def _key(self) -> tuple[str, str, str] | None:
         cfg = self.load_config()
-        kid = cfg.get("apns_key_id")
+        kid, team = cfg.get("apns_key_id"), str(cfg.get("apns_team_id") or "").strip()
         if not kid:
             return None
-        r = subprocess.run(["security", "find-generic-password", "-s", kc("apns"), "-a", "p8", "-w"],
-                           capture_output=True, text=True)
-        if r.returncode != 0:
+        if not team:
+            print("Push: apns_key_id ohne apns_team_id in config.json, direkter Weg aus", flush=True)
             return None
-        pem = r.stdout.strip()
+        from . import secrets_store  # Schlüsselbund auf macOS, Datei auf Linux/Docker
+        pem = (secrets_store.get_secret(kc("apns"), "p8") or "").strip()
+        if not pem:
+            return None
         if "PRIVATE KEY" not in pem:
             # `security -w` gibt mehrzeilige Werte hexkodiert aus
             try:
@@ -254,7 +255,7 @@ class Pusher:
                 return None
         if "PRIVATE KEY" not in pem:
             return None
-        return kid, cfg.get("apns_team_id", "MYXQKK3T2Z"), pem.replace("\\n", "\n")
+        return kid, team, pem.replace("\\n", "\n")
 
     def mode(self) -> str | None:
         """„direct“ (eigener Schlüssel), „relay“ (AIS Scoops Cloud) oder None (keine Mitteilungen)."""

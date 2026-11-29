@@ -43,7 +43,14 @@ Chats an Gäste, in geteilte Chats oder nach außen zu geben.
 ## Verbesserungen (`scoop_verbessern`)
 
 Arten: `faehigkeit` (neue oder geänderte Anleitung), `gedaechtnis` (neuer Eintrag, optional einen ersetzen),
-`anweisungen` (Charakter ergänzen oder ersetzen), `routine_modell`. Jede braucht eine `begruendung` mit Beleg.
+`anweisungen` (Charakter ergänzen oder ersetzen), `routine_auftrag` (Auftrag einer Routine ergänzen oder ersetzen,
+seit 1.42), `routine_modell`. Jede braucht eine `begruendung` mit Beleg.
+
+**Persönlichkeit bleibt kurz (seit 1.42):** `anweisungen` ändert den Charakter, den die App als „Persönlichkeit“
+zeigt. Vorschläge dafür sind auf 500 Zeichen begrenzt und dürfen keine Routinen-IDs (`rt_…`) oder Datumsangaben
+enthalten; sonst lehnt der Server ab und verweist auf `routine_auftrag` bzw. `faehigkeit`. Vorher legte die Aufsicht
+Routinen-Umbauten mangels passender Art als „Anweisungen ergänzen“ in die Persönlichkeit (lange, technische Texte mit
+IDs und Daten). Bearbeitet der Nutzer den Text in der Karte, gilt weiter die Grenze von 8 000 Zeichen.
 
 1. Der Server prüft den Vorschlag und legt im Chat des vorschlagenden Scoops eine Freigabe-Karte an
    (`meta.kind = "scoop_update"`, `meta.scoop_update` mit Ziel-Scoop, Vorher/Nachher). **Kein „Immer erlauben“**,

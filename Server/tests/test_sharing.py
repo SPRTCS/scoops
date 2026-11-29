@@ -270,12 +270,17 @@ def setup_world() -> dict:
         db.q("INSERT INTO routines(id,bot_id,kind,title,schedule,prompt,enabled,next_run,created_at) "
              "VALUES(?,?,?,?,?,?,1,?,datetime('now'))", (rid, bot, "routine", "Morgens", "0 7 * * *", "x", "2099-01-01T07:00:00"))
         sk = db.save_skill(bot, f"Fähigkeit {key}", "d", "schritte")
+        tid = "t_" + key + os.urandom(3).hex()
+        db.q("INSERT INTO tasks(id,bot_id,chat_id,title,prompt,origin,engine,model,state,workdir,budget_usd,max_minutes,"
+             "cost_usd,access,billing,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),datetime('now'))",
+             (tid, bot, bot, f"Aufgabe {key}", "Mach was", "chat", "api", "claude-haiku-5-5", "done", "/tmp", 1.0, 30,
+              0.42, '{"read": ["/Users/alex/Privat"]}', "api"))
         ids[key] = {"bot_id": bot, "chat_id": bot, "mid": m["id"], "fid": f["id"], "mem_id": mem["id"], "rid": rid,
-                    "sid": sk["id"]}
+                    "sid": sk["id"], "task_id": tid}
     g = service.create_group("Team", [shared_bot, other_bot])
     for k in ids:
         ids[k].update(gid=g["id"], aid="a_x", node_id="vm", vid="v_x", account_id="acc_x", app_slug="gmail",
-                      name="Bereich")
+                      name="Bereich", tid="tr_x", kid="kn_x")
     return {"shared": shared_bot, "other": other_bot, "ids": ids, "group": g["id"]}
 
 
@@ -306,19 +311,26 @@ GUEST_ROUTES = {
     ("GET", "/api/bots/{bot_id}/skills"): ("edit", None), ("PATCH", "/api/skills/{sid}"): ("edit", None),
     ("DELETE", "/api/skills/{sid}"): ("edit", None),
     ("GET", "/api/bots/{bot_id}/usage"): ("read", None),
+    # Server 1.41: Aufgaben geteilter Scoops im Board (nur ansehen, ohne Kosten und Ordner-Freigaben)
+    ("GET", "/api/tasks"): ("read", None), ("GET", "/api/tasks/{task_id}"): ("read", None),
     ("POST", "/api/transcribe"): ("write", None),
     ("GET", "/api/voice/live"): ("write", None), ("POST", "/api/voice/live/preview"): ("write", None),
     ("GET", "/api/computer"): ("read", "view"), ("GET", "/api/computer/screen.jpg"): ("read", "view"),
     ("POST", "/api/computer/takeover"): ("read", "control"), ("POST", "/api/computer/release"): ("read", "control"),
     ("POST", "/api/computer/input"): ("read", "control"),
+    # App 1.5 (Server 1.43): interaktive Karten und Wissensbasis eines geteilten Scoops
+    ("POST", "/api/cards/{mid}/interact"): ("write", None),
+    ("GET", "/api/bots/{bot_id}/knowledge"): ("read", None),
+    ("GET", "/api/bots/{bot_id}/knowledge/search"): ("read", None),
 }
 # ohne Anmeldung bzw. nur lokal (eigene Prüfungen in test_cloud/test_nodes)
 UNAUTH = {("POST", "/api/nodes/claim"), ("GET", "/api/setup"), ("PATCH", "/api/setup/config"), ("POST", "/api/setup/link"),
           ("POST", "/api/setup/this-mac"), ("POST", "/api/setup/node-pair"), ("POST", "/api/setup/reload"),
           ("POST", "/mcp/task"),  # eigenes laufbezogenes Token (test_tasks.py)
           ("GET", "/api/setup/abos"), ("GET", "/api/setup/abos/refresh"), ("PATCH", "/api/setup/abos"), ("POST", "/api/setup/abos/{provider}/login"),
-          ("POST", "/mcp/abo")}  # KI-Abos: nur lokal bzw. Token pro Codex-Prozess (test_abos.py)
-QUERY_BOT = {"/api/transcribe", "/api/voice/live", "/api/voice/live/preview", "/api/computer", "/api/computer/screen.jpg",
+          ("POST", "/mcp/abo"),  # KI-Abos: nur lokal bzw. Token pro Codex-Prozess (test_abos.py)
+          ("POST", "/api/hooks/{tid}")}  # Webhooks: eigenes gehashtes Geheimnis je Auslöser (test_v15.py)
+QUERY_BOT = {"/api/tasks", "/api/transcribe", "/api/voice/live", "/api/voice/live/preview", "/api/computer", "/api/computer/screen.jpg",
              "/api/computer/takeover", "/api/computer/release", "/api/computer/input"}
 BODIES = {("PATCH", "/api/bots/{bot_id}"): {"name": "Mila"}, ("POST", "/api/bots/{bot_id}/messages"): {"text": "hi"},
           ("PUT", "/api/messages/{mid}/reaction"): {"emoji": "👍"}, ("PATCH", "/api/routines/{rid}"): {"enabled": True},
@@ -408,6 +420,28 @@ def part_fake(w: dict) -> None:
        "Admin (API-Token und Sitzungs-JWT) unverändert")
     for m, p in [("GET", "/api/bots"), ("GET", "/api/vault"), ("GET", "/api/usage"), ("GET", "/api/groups")]:
         ok(call(m, p, ids["s"], OWNER) == 200, f"Admin {m} {p} → 200")
+
+    print("Aufgaben geteilter Scoops (1.41)")
+    lst = http.get("/api/tasks", headers=MAX, params={"bot": S}).json()
+    ok([t["id"] for t in lst] == [ids["s"]["task_id"]], "Gast (Lesen): nur Aufgaben im Chat des geteilten Scoops")
+    ok(not {"cost_usd", "budget_usd", "access", "billing"} & set(lst[0]), "Gast-Aufgabe ohne Kosten, Budget, Ordner, Abrechnung")
+    ok(http.get("/api/tasks", headers=MAX).status_code == 403, "Gast ohne bot → 403 (kein Gesamt-Board)")
+    ok(http.get("/api/tasks", headers=MAX, params={"bot": O}).status_code == 403, "Gast: anderer Scoop → 403")
+    d = http.get(f"/api/tasks/{ids['s']['task_id']}", headers=MAX).json()
+    ok(d["id"] == ids["s"]["task_id"] and "cost_usd" not in d and "lines" in d, "Gast: Aufgaben-Details ohne Kosten")
+    ok(http.get(f"/api/tasks/{ids['o']['task_id']}", headers=MAX).status_code == 403, "Gast: Aufgabe eines anderen Scoops → 403")
+    ok(http.post(f"/api/tasks/{ids['s']['task_id']}/archive", headers=CARL).status_code == 403,
+       "Gast (auch Bearbeiten): Aufgaben steuern → 403")
+    full = http.get("/api/tasks", headers=OWNER).json()
+    ok({ids["s"]["task_id"], ids["o"]["task_id"]} <= {t["id"] for t in full} and "cost_usd" in full[0],
+       "Admin: ganzes Board mit Kosten wie bisher")
+    ok(http.get("/api/shared/me", headers=MAX).json().get("tasks") is True, "/api/shared/me meldet tasks: true")
+    from aisbot.sharing import Principal as _P
+    guest = _P("guest", user_id="u_max")
+    ev = server.guest_event("task.updated", server.tasks.public(server.tasks.row(ids["s"]["task_id"])), guest)
+    ok(ev and ev[0] == "task.updated" and "cost_usd" not in ev[1], "Live: task.updated geteilter Scoop an Gäste (ohne Kosten)")
+    ok(server.guest_event("task.updated", server.tasks.public(server.tasks.row(ids["o"]["task_id"])), guest) is None,
+       "Live: task.updated anderer Scoops nie an Gäste")
 
     print("Lesen darf nicht schreiben, Schreiben darf nicht bearbeiten")
     ok(http.post(f"/api/bots/{S}/messages", headers=MAX, json={"text": "Hallo"}).status_code == 403, "Lesen: Nachricht senden → 403")
@@ -507,7 +541,7 @@ def part_fake(w: dict) -> None:
     c = last_call(n)
     ok(not c["allow_computer"] and c["allow_web"], "Gast-Lauf: kein Rechner, Websuche erlaubt")
     ok(c["tools"] <= {"merken", "reagieren", "datei_speichern", "dateien_auflisten", "datei_lesen", "datei_zeigen", "link_merken",
-                      "faehigkeit_lesen", "freigabe_anfordern"} and "tresor_eintrag_anlegen" not in c["tools"]
+                      "faehigkeit_lesen", "freigabe_anfordern", "wissen_suchen", "antwort_karte_zeigen"} and "tresor_eintrag_anlegen" not in c["tools"]
        and "login_ausfuellen" not in c["tools"] and "routine_anlegen" not in c["tools"], "Gast-Lauf: nur Grundwerkzeuge, kein Tresor/Routinen")
     ok(c["mcp"].tool_schemas() == [] and c["budget"] <= 2.0, "Gast-Lauf: keine Apps/MCPs, Budget ≤ Tageslimit")
     ok("Lea (Gast, Rolle Schreiben)" in c["system"] and "Privates von Arman" in c["system"], "Systemanweisung nennt Absender und Rolle")
@@ -587,6 +621,31 @@ def part_fake(w: dict) -> None:
     ok([x["user_id"] for x in ug["by_person"]] == ["u_ctrl"], "Gast sieht nur eigene Kosten")
     ok(S in http.get("/api/usage", headers=OWNER).json()["by_bot"], "/api/usage.by_bot")
     http.patch(f"/api/bots/{S}", headers=OWNER, json={"guest_budget": 2})
+
+    print("Gäste über das Abo (Schalter, Standard aus)")
+    plans: list[dict] = []
+    orig_plan = service._abo_plan
+    service._abo_plan = lambda *a, **kw: plans.append(kw) or None  # kein echtes Abo im Test: API-Weg wie bisher
+    ok(http.get(f"/api/bots/{S}", headers=OWNER).json()["guest_abo"] is False, "Standard: Gäste nicht über das Abo")
+    n = len(FakeEngine.calls)
+    http.post(f"/api/bots/{S}/messages", headers=LEA, json={"text": "Abo aus?"})
+    last_call(n)
+    ok(not plans, "Schalter aus: Gast-Lauf fragt das Abo gar nicht an")
+    ok(http.patch(f"/api/bots/{S}", headers=CARL, json={"guest_abo": True}).status_code == 403, "Gast darf den Schalter nicht setzen")
+    r = http.patch(f"/api/bots/{S}", headers=OWNER, json={"guest_abo": True})
+    ok(r.status_code == 200 and r.json()["guest_abo"] is True, "Admin schaltet „Gäste über mein Abo“ ein")
+    ok(http.get(f"/api/bots/{S}/sharing", headers=OWNER).json()["guest_abo"] is True, "/sharing liefert guest_abo")
+    n = len(FakeEngine.calls)
+    http.post(f"/api/bots/{S}/messages", headers=LEA, json={"text": "Abo an?"})
+    last_call(n)
+    ok(plans and plans[-1].get("guest") is True, "Schalter an: Gast-Lauf geht über das Abo (eingeschränkt, guest=True)")
+    service._abo_plan = orig_plan
+    from types import SimpleNamespace as _NS
+    before = db.guest_spent_today("u_lea")
+    db.add_usage(S, "claude-opus-5-5", _NS(dollars=5.0, input_tokens=1, output_tokens=1, cache_read_tokens=0,
+                                           cache_write_tokens=0, billing="abo"), user_id="u_lea")
+    ok(abs(db.guest_spent_today("u_lea") - before) < 1e-9, "Abo-Läufe zählen nicht zum Tageslimit des Gasts")
+    http.patch(f"/api/bots/{S}", headers=OWNER, json={"guest_abo": False})
 
     print("Lesestatus, Reaktionen, Dateien")
     http.post(f"/api/bots/{S}/read", headers=OWNER)

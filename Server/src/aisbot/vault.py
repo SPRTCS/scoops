@@ -11,6 +11,7 @@ import re
 import subprocess
 from urllib.parse import urlparse
 
+from . import secrets_store
 from .profile import kc
 
 SERVICE = kc("vault")
@@ -25,28 +26,15 @@ def domain_of(url: str) -> str:
 
 
 def set_secret(entry_id: str, secret: str) -> None:
-    subprocess.run(["security", "add-generic-password", "-U", "-s", SERVICE, "-a", entry_id, "-w", secret],
-                   check=True, capture_output=True)
+    secrets_store.set_secret(SERVICE, entry_id, secret)
 
 
 def get_secret(entry_id: str) -> str | None:
-    r = subprocess.run(["security", "find-generic-password", "-s", SERVICE, "-a", entry_id, "-w"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        return None
-    v = r.stdout.rstrip("\n")
-    if re.fullmatch(r"[0-9a-f]+", v) and len(v) % 2 == 0 and len(v) >= 16:
-        try:  # `security -w` gibt Werte mit Sonderzeichen hexkodiert aus
-            dec = bytes.fromhex(v).decode()
-            if dec.isprintable():
-                return dec
-        except ValueError:
-            pass
-    return v
+    return secrets_store.get_secret(SERVICE, entry_id)
 
 
 def delete_secret(entry_id: str) -> None:
-    subprocess.run(["security", "delete-generic-password", "-s", SERVICE, "-a", entry_id], capture_output=True)
+    secrets_store.delete_secret(SERVICE, entry_id)
 
 
 # Browser, deren aktuelle Adresse der Tresor lesen kann. macOS fragt jedes Programm einzeln per AppleScript; dass Dia und

@@ -32,7 +32,10 @@ nonisolated enum AppLanguage {
 
     /// Sprache für Spracherkennung, Diktat und Sprachausgabe als BCP-47-Code, z. B. „de-DE“ oder „en-US“: Sprache der App
     /// mit der Region des Geräts, wenn die Kombination üblich ist, sonst die Hauptregion der Sprache.
-    static var speechIdentifier: String {
+    static var speechIdentifier: String { speechIdentifier(for: code) }
+
+    /// Wie `speechIdentifier`, aber für eine bestimmte Sprache („de“ oder „en“), z. B. die gewählte Diktiersprache.
+    static func speechIdentifier(for code: String) -> String {
         let region = Locale.current.region?.identifier ?? ""
         let englishRegions: Set<String> = ["US", "GB", "AU", "CA", "IE", "NZ", "IN", "ZA", "SG"]
         let germanRegions: Set<String> = ["DE", "AT", "CH"]
@@ -51,4 +54,12 @@ extension Locale {
 /// nicht im String Catalog: Beispielinhalt ist keine Oberfläche, und der Catalog wird in jede Erweiterung kopiert.
 nonisolated func demoText(_ de: String, en: String) -> String {
     AppLanguage.isGerman ? de : en
+}
+
+/// Person im Demo-Modus (App-Store-Prüfung, Vorschauen, Widget-Galerie): bewusst ein neutraler Name statt des
+/// Entwicklers.
+nonisolated enum DemoUser {
+    static let firstName = "Alex"
+    static var fullName: String { demoText("Alex Weber", en: "Alex Morgan") }
+    static let email = "alex@example.com"
 }

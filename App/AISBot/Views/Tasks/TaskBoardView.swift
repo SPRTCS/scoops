@@ -592,14 +592,15 @@ struct TaskBoardView: View {
 
     private func card(_ task: BotTask) -> some View {
         let column = task.boardColumn
-        let review = column == .review
+        let review = column == .review && !board.isShared(task.id)
+        let own = !board.isShared(task.id)
         return TaskCardView(
             task: task,
             onAccept: review && !task.isProblem ? { Task { await board.perform(task.id, .accept) } } : nil,
             onReject: review && !task.isProblem ? { rejectNote = ""; rejecting = task } : nil,
             onResume: review && task.isProblem ? { Task { await board.perform(task.id, .resume) } } : nil,
-            onStart: column == .open ? { Task { await board.perform(task.id, .start) } } : nil,
-            onPlan: column == .open ? { form = TaskFormRequest(editing: task, scheduled: true) } : nil,
+            onStart: own && column == .open ? { Task { await board.perform(task.id, .start) } } : nil,
+            onPlan: own && column == .open ? { form = TaskFormRequest(editing: task, scheduled: true) } : nil,
             busy: board.isBusy(task.id))
             .contentShape(RoundedRectangle(cornerRadius: theme.cardRadius, style: .continuous))
             .onTapGesture { detail = IdentifiedString(id: task.id) }
@@ -811,39 +812,53 @@ enum TaskStyle {
 }
 
 /// Einfacher Fließ-Layout: Elemente nebeneinander, Umbruch bei Platzmangel.
+/// Messen und Platzieren nutzen dieselbe Zeilenaufteilung (`rows`) gegen dieselbe Breite. Vorher verglich das
+/// Platzieren gegen `bounds.maxX`: bei gebrochenen Koordinaten (iPhone Duo, Seitenleiste eingeklappt) brach das
+/// letzte Element um, obwohl beim Messen eine Zeile herauskam, und lag dann über den Knöpfen der Karte.
 struct TaskFlowLayout: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 4
 
+    /// Toleranz gegen Rundungsfehler beim Vergleich mit der verfügbaren Breite
+    private static let tolerance: CGFloat = 0.5
+
+    private struct Row { var items: [(index: Int, size: CGSize)] = []; var height: CGFloat = 0 }
+
+    private func rows(_ subviews: Subviews, maxWidth: CGFloat) -> [Row] {
+        var rows: [Row] = [Row()]
+        var x: CGFloat = 0
+        for (i, s) in subviews.enumerated() {
+            let size = s.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth + Self.tolerance {
+                rows.append(Row())
+                x = 0
+            }
+            rows[rows.count - 1].items.append((i, size))
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+            x += size.width + spacing
+        }
+        return rows
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, width: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                y += lineHeight + lineSpacing
-                x = 0
-                lineHeight = 0
-            }
-            x += size.width + spacing
-            width = max(width, x - spacing)
-            lineHeight = max(lineHeight, size.height)
-        }
-        return CGSize(width: min(width, maxWidth), height: y + lineHeight)
+        let rows = rows(subviews, maxWidth: maxWidth)
+        let width = rows.map { r in r.items.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(r.items.count - 1, 0)) }.max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: min(width, maxWidth), height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, lineHeight: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
-                y += lineHeight + lineSpacing
-                x = bounds.minX
-                lineHeight = 0
+        // Dieselbe Breite wie beim Messen; ohne Vorschlag die tatsächliche (die gemessene Breite des Inhalts)
+        let maxWidth = max(proposal.width ?? bounds.width, bounds.width)
+        var y = bounds.minY
+        for row in rows(subviews, maxWidth: maxWidth) {
+            var x = bounds.minX
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
             }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
+            y += row.height + lineSpacing
         }
     }
 }
@@ -862,6 +877,14 @@ struct TaskActionButtons: View {
 
     var body: some View {
         Button { onDetail(task) } label: { Label("Details", systemImage: "info.circle") }
+        if !board.isShared(task.id) { actions }
+        Divider()
+        Button { onOpenChat(task) } label: { Label("Zum Chat", systemImage: "bubble.left.and.bubble.right") }
+    }
+
+    /// Aktionen nur für eigene Aufgaben (geteilte Scoops: nur ansehen)
+    @ViewBuilder
+    private var actions: some View {
         switch task.boardColumn {
         case .open:
             Button { act(.start) } label: { Label("Jetzt starten", systemImage: "play.fill") }
@@ -892,8 +915,6 @@ struct TaskActionButtons: View {
                 Button(role: .destructive) { Task { await board.delete(task.id) } } label: { Label("Löschen", systemImage: "trash") }
             }
         }
-        Divider()
-        Button { onOpenChat(task) } label: { Label("Zum Chat", systemImage: "bubble.left.and.bubble.right") }
     }
 
     private func act(_ action: TaskAction) {

@@ -157,7 +157,7 @@ struct ScoopsGridEntryView: View {
 
     var body: some View {
         let theme = Theme.forScheme(scheme)
-        let featured = entry.snapshot.bots.max { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }
+        let featured = (entry.snapshot.ownBots + entry.bots).max { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }
         ScoopGridView(bots: entry.bots, large: family == .systemLarge, featured: featured, theme: theme)
             .environment(\.theme, theme)
             .containerBackground(for: .widget) { theme.background }

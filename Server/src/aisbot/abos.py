@@ -430,21 +430,44 @@ def _public_info(info: dict) -> dict:
 
 
 # -- Login starten (offizieller Ablauf des Programms) -----------------------------------------------------------------
-def login_command(provider: str, shown: bool = False) -> str | None:
-    """Befehl, den der Nutzer im Terminal ausführt (bzw. den die Server-App in einem Terminal-Fenster startet)."""
+def headless() -> bool:
+    """Server ohne Mac-Oberfläche (Linux, Docker): kein Terminal-Fenster, kein Browser auf dem Server. Angemeldet wird
+    dann im Terminal des Servers (`scoops abo-login …`, docs/docker.md); die Programme zeigen dafür einen Link."""
+    return sys.platform != "darwin" or os.environ.get("AISBOT_HEADLESS") == "1"
+
+
+def in_container() -> bool:
+    return os.environ.get("AISBOT_IN_DOCKER") == "1" or os.path.exists("/.dockerenv")
+
+
+def login_argv(provider: str, device: bool | None = None) -> tuple[list[str], dict[str, str]] | None:
+    """Offizieller Login-Befehl des Programms und die Umgebungsvariablen dazu (ohne Schlüssel-Variablen).
+    `device`: Codex mit Gerätecode (`codex login --device-auth`, Link plus Code auf einem beliebigen Gerät) statt mit
+    Rückruf an localhost:1455, das auf einem entfernten Server nicht erreichbar ist. Standard: auf headless Servern."""
+    device = headless() if device is None else device
     if provider == "claude":
         b = claude_bin()
-        if not b:
-            return None
-        unset = " ".join(f"-u {k}" for k in CLAUDE_ENV_BLANK)
-        return f"env {unset} {shlex.quote(b)} auth login --claudeai"
+        return ([b, "auth", "login", "--claudeai"], {}) if b else None
     b = codex_bin()
     if not b:
         return None
-    home = codex_home()
-    cfg = " ".join(f"-c {shlex.quote(o)}" for o in codex_overrides()[:2])
-    unset = " ".join(f"-u {k}" for k in CODEX_ENV_BLANK)
-    return f"env {unset} CODEX_HOME={shlex.quote(str(home))} {shlex.quote(b)} {cfg} login"
+    cfg = sum((["-c", o] for o in codex_overrides()[:2]), [])
+    return [b, *cfg, "login", *(["--device-auth"] if device else [])], {"CODEX_HOME": str(codex_home())}
+
+
+def login_command(provider: str, shown: bool = False) -> str | None:
+    """Befehl, den der Nutzer im Terminal ausführt (bzw. den die Server-App in einem Terminal-Fenster startet).
+    Im Docker-Container der kurze Weg über `scoops abo-login` (docs/docker.md)."""
+    if shown and in_container():
+        return f"docker compose exec -it ais-scoops scoops abo-login {'claude' if provider == 'claude' else 'chatgpt'}"
+    a = login_argv(provider)
+    if not a:
+        return None
+    argv, extra = a
+    blank = CLAUDE_ENV_BLANK if provider == "claude" else CODEX_ENV_BLANK
+    unset = " ".join(f"-u {k}" for k in blank)
+    sets = "".join(f" {k}={shlex.quote(v)}" for k, v in extra.items())
+    return f"env {unset}{sets} " + " ".join(shlex.quote(x) for x in argv)
 
 
 def start_login(provider: str) -> dict:
@@ -455,9 +478,14 @@ def start_login(provider: str) -> dict:
     cmd = login_command(provider)
     if not cmd:
         raise RuntimeError(tx("Programm nicht gefunden (Server-Runtime unvollständig)"))
-    if sys.platform != "darwin" or os.environ.get("AISBOT_NO_TERMINAL") == "1" or (
+    if os.environ.get("AISBOT_NO_TERMINAL") == "1" or (
             os.environ.get("AISBOT_OFFLINE") == "1" and os.environ.get("AISBOT_ABO") != "1"):
         return {"started": False, "command": cmd}  # Tests: nie ein Terminal öffnen
+    if headless():
+        # Linux/Docker: kein Terminal-Fenster auf dem Server. Die App zeigt diesen Text (statt „Terminal ist offen“).
+        raise RuntimeError(tx("Dieser Server läuft ohne Mac-Oberfläche. Melde dich in einem Terminal auf dem Server an: "
+                              "{command} – das Programm zeigt einen Link, den du auf einem beliebigen Gerät öffnest.",
+                              command=login_command(provider, shown=True) or cmd))
     d = abo_dir()
     d.mkdir(parents=True, exist_ok=True)
     script = d / f"anmelden-{provider}.command"
@@ -490,3 +518,59 @@ def classify(text: str) -> str | None:
     if _AUTH_RE.search(t):
         return "auth"
     return None
+
+
+# -- Anmelden im Terminal des Servers (Linux/Docker: `scoops abo-login claude|chatgpt`) ---------------------------------
+def cli_login(argv: list[str]) -> int:
+    """Startet den offiziellen Login des Programms in diesem Terminal (Ein- und Ausgabe gehen direkt an das Programm,
+    der Server sieht nichts davon) und zeigt danach den Status. Für Server ohne Mac-Oberfläche (docs/docker.md)."""
+    import argparse
+    p = argparse.ArgumentParser(prog="scoops abo-login", description=tx("Mit einem KI-Abo anmelden (Claude oder ChatGPT)"))
+    p.add_argument("provider", choices=["claude", "chatgpt", "openai", "codex", "status"])
+    p.add_argument("--browser", action="store_true",
+                   help=tx("ChatGPT: Rückruf an localhost:1455 statt Gerätecode (nur mit Browser auf diesem Rechner "
+                           "oder per SSH-Portweiterleitung)"))
+    a = p.parse_args(argv)
+    if a.provider == "status":
+        return _print_status()
+    provider = "claude" if a.provider == "claude" else "openai"
+    la = login_argv(provider, device=False if a.browser else None)
+    if not la:
+        print(tx("Programm nicht gefunden (Server-Runtime unvollständig)"), file=sys.stderr)
+        return 1
+    cmd, extra = la
+    blank = CLAUDE_ENV_BLANK + CLAUDE_ENV_DROP if provider == "claude" else CODEX_ENV_BLANK
+    if provider == "claude":
+        print(tx("Claude: Öffne den Link unten auf einem beliebigen Gerät, melde dich mit deinem Claude-Abo an und füge "
+                 "den angezeigten Code hier ein."), flush=True)
+    elif "--device-auth" in cmd:
+        print(tx("ChatGPT: Öffne den Link unten auf einem beliebigen Gerät und gib dort den Code ein. Falls OpenAI den "
+                 "Gerätecode ablehnt: in ChatGPT unter Einstellungen → Sicherheit die Gerätecode-Anmeldung für Codex "
+                 "erlauben."), flush=True)
+    env = _clean_env(blank, {"DISABLE_AUTOUPDATER": "1", **extra})
+    try:
+        rc = subprocess.run(cmd, env=env, cwd=str(Path.home())).returncode
+    except KeyboardInterrupt:
+        rc = 130
+    clear_status()
+    print()
+    _print_status(only=provider)
+    return rc
+
+
+def _print_status(only: str | None = None) -> int:
+    for prov in PROVIDERS:
+        if only and prov != only:
+            continue
+        st = login_status(prov, refresh=True)
+        if not st.get("installed"):
+            state = tx("Programm fehlt")
+        elif st.get("subscription"):
+            state = tx("angemeldet mit Abo") + (f" ({st['plan']})" if st.get("plan") else "")
+        elif st.get("logged_in"):
+            state = tx("angemeldet, aber ohne Abo")
+        else:
+            state = tx("nicht angemeldet")
+        print(f"{PROVIDER_LABEL[prov]}: {state}")
+    return 0
+

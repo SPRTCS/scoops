@@ -3,7 +3,7 @@ import Foundation
 import Speech
 import Synchronization
 
-/// Diktat auf dem Gerät (Speech-Framework, Sprache der App: `AppLanguage.speechIdentifier`, z. B. de-DE oder en-US). Liefert laufend den erkannten Text,
+/// Diktat auf dem Gerät (Speech-Framework, Sprache: `DictationLanguage.current`, z. B. de-DE oder en-US). Liefert laufend den erkannten Text,
 /// optional mit Ende-der-Rede-Erkennung nach einer Pause (Sprachmodus).
 @Observable
 final class Dictation {
@@ -19,8 +19,9 @@ final class Dictation {
     @ObservationIgnored private(set) var lastRecording: URL?
 
     /// Erst beim Start anlegen: SFSpeechRecognizer spricht beim Erzeugen mit einem Systemdienst (blockiert sonst
-    /// den Hauptthread bei jedem Öffnen eines Chats).
-    @ObservationIgnored private lazy var recognizer = SFSpeechRecognizer(locale: Locale(identifier: AppLanguage.speechIdentifier))
+    /// den Hauptthread bei jedem Öffnen eines Chats). Neu angelegt, wenn sich die Diktiersprache ändert.
+    @ObservationIgnored private var recognizer: SFSpeechRecognizer?
+    @ObservationIgnored private var recognizerID: String?
     @ObservationIgnored private var engine: AVAudioEngine?
     @ObservationIgnored private let requestBox = RequestBox()
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
@@ -41,6 +42,11 @@ final class Dictation {
         }
         guard await Self.requestMicPermission() else {
             return String(localized: "Bitte erlaube den Zugriff aufs Mikrofon in den Einstellungen.")
+        }
+        let speechID = DictationLanguage.current.speechIdentifier
+        if recognizerID != speechID {
+            recognizer = SFSpeechRecognizer(locale: Locale(identifier: speechID))
+            recognizerID = speechID
         }
         guard let recognizer, recognizer.isAvailable else {
             return String(localized: "Die Spracherkennung ist gerade nicht verfügbar.")
@@ -377,5 +383,31 @@ nonisolated final class AudioRecorderSink: @unchecked Sendable {
         file = nil
         guard had, let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > 1000 else { return nil }
         return url
+    }
+}
+
+/// Sprache fürs Diktat (Vorschau auf dem Gerät und genaue Erkennung auf dem Server). „Automatisch“ folgt der Sprache
+/// der App; Deutsch/Englisch gelten unabhängig davon, z. B. deutsch diktieren auf einem englisch eingestellten iPhone.
+/// Wählbar in den Einstellungen und per langem Druck auf das Mikrofon im Eingabefeld.
+enum DictationLanguage: String, CaseIterable, Identifiable {
+    case automatic, de, en
+
+    static let key = "dictationLanguage"
+    var id: String { rawValue }
+
+    static var current: DictationLanguage {
+        UserDefaults.standard.string(forKey: key).flatMap(DictationLanguage.init(rawValue:)) ?? .automatic
+    }
+
+    /// „de“ oder „en“
+    var code: String { self == .automatic ? AppLanguage.code : rawValue }
+    var speechIdentifier: String { AppLanguage.speechIdentifier(for: code) }
+
+    var title: String {
+        switch self {
+        case .automatic: String(localized: "Automatisch (App-Sprache)")
+        case .de: "Deutsch"
+        case .en: "English"
+        }
     }
 }

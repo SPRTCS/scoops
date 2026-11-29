@@ -3,6 +3,7 @@
   aisbot serve            Server starten (normalerweise per LaunchAgent)
   aisbot pair             Kopplungslink für die App ausgeben
   aisbot cloud-link       Server mit einem AIS-Scoops-Konto koppeln (Code für die App; --status, --force)
+  aisbot abo-login        Mit Claude- oder ChatGPT-Abo anmelden (claude | chatgpt | status), docs/docker.md
   aisbot run "Aufgabe"    Einzelne Aufgabe auf dem Bot-Rechner (Test)
 """
 
@@ -60,6 +61,9 @@ def main() -> None:
         from .cloud import cli_link
         cli_link(argv[1:])
         return
+    if argv and argv[0] in ("abo-login", "abo-status"):
+        from .abos import cli_login
+        sys.exit(cli_login(argv[1:] if argv[0] == "abo-login" else ["status"]))
     if argv and argv[0] == "run":
         argv = argv[1:]
 

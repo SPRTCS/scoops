@@ -33,8 +33,27 @@ def role_label(role: str) -> str:
 DEFAULT_GUEST_TOOLS = {"web": True, "computer": False, "apps": [], "mcp": [], "phone": False, "mail": False}
 DEFAULT_GUEST_BUDGET = 2.0  # US-Dollar pro Gast und Tag (Europe/Berlin)
 MAX_GUEST_BUDGET = 100.0
+CHAT_MODES = ("shared", "private")  # v1.5: gemeinsamer Verlauf vs. eigener privater Chat pro Gast
 # Scoop-Felder, die die Rolle „Bearbeiten“ ändern darf (Modell, Rechner, Teilen, Löschen bleiben beim Admin)
 GUEST_EDITABLE = {"name", "label", "mascot", "character", "voice"}
+
+
+def normalize_chat_mode(value) -> str:
+    s = str(value or "shared").strip().lower()
+    return s if s in CHAT_MODES else "shared"
+
+
+def private_chat_id(bot_id: str, user_id: str) -> str:
+    """Virtuelle Chat-ID für einen privaten Gast-Chat eines geteilten Scoops (v1.5)."""
+    return f"p_{bot_id}__{user_id}"
+
+
+def parse_private_chat_id(chat_id: str | None) -> tuple[str, str] | None:
+    """Zerlegt `p_<bot_id>__<user_id>` in `(bot_id, user_id)`, sonst None."""
+    if not chat_id or not chat_id.startswith("p_") or "__" not in chat_id[2:]:
+        return None
+    bot_id, user_id = chat_id[2:].split("__", 1)
+    return (bot_id, user_id) if bot_id and user_id else None
 
 
 def normalize_tools(d: dict | None) -> dict:
@@ -298,15 +317,19 @@ def guest_message(m: dict, share: Share, owner_name: str) -> dict:
         text = ""
     elif role == "status" and share.computer == "none" and meta.get("uses_computer"):
         meta["lines"] = [tx("Arbeitet am Rechner")]
-    return {**m, "text": text, "meta": meta}
+    # Privater Gast-Chat (v1.5): interne Chat-ID p_<bot_id>__<user_id> nach außen als bot_id des Scoops ausgeben
+    bot_id = m.get("bot_id")
+    if parse_private_chat_id(bot_id):
+        bot_id = share.bot_id
+    return {**m, "bot_id": bot_id, "text": text, "meta": meta}
 
 
 # -- Werkzeuge in Gast-Läufen --------------------------------------------------------------------
 # Eigene Server-Werkzeuge (bots._tools), die Gast-Läufe immer bekommen: Antworten, Reagieren, Bibliothek dieses
-# Chats, Fähigkeit lesen, Freigabe beim Admin anfragen. Alles andere nur über „Werkzeuge für Geteilte“ – Tresor,
-# Logins, Routinen, andere Scoops anschreiben, T3, Anrufprotokolle nie.
+# Chats, Fähigkeit lesen, Freigabe beim Admin anfragen, Wissensbasis suchen, interaktive Karten. Alles andere nur
+# über „Werkzeuge für Geteilte“ – Tresor, Logins, Routinen, andere Scoops anschreiben, T3, Anrufprotokolle nie.
 GUEST_BASE_TOOLS = {"merken", "reagieren", "datei_speichern", "dateien_auflisten", "datei_lesen", "datei_zeigen", "link_merken",
-                    "faehigkeit_lesen", "freigabe_anfordern"}
+                    "faehigkeit_lesen", "freigabe_anfordern", "wissen_suchen", "antwort_karte_zeigen"}
 GUEST_TOOL_GROUPS = {"mail": {"mail_vorbereiten"}, "computer": {"datei_vom_rechner", "datei_auf_rechner"},
                      "phone": {"anrufen"}}
 # Nie in Gast-Läufen, auch nicht über „Werkzeuge für Geteilte“: Armans private Apple-Daten (Erinnerungen, Kalender,

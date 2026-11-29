@@ -61,7 +61,7 @@ struct LimitsWidgetGallery: View {
                       mascot: Mascot(shape: "bean", color: "#8B5CF6", eyes: "dots", accessory: "bowtie"),
                       pinned: true, busy: true, statusLine: demoText("Ist im Browser auf booking.com", en: "Browses booking.com"),
                       runStartedAt: now.addingTimeInterval(-72), unread: 0,
-                      lastMessagePreview: demoText("Guten Morgen Arman! Das steht heute an …", en: "Good morning, Arman! Here’s what’s on today…"), lastMessageAt: now),
+                      lastMessagePreview: demoText("Guten Morgen \(DemoUser.firstName)! Das steht heute an …", en: "Good morning, \(DemoUser.firstName)! Here’s what’s on today…"), lastMessageAt: now),
             WidgetBot(id: "b_theo", name: "Theo", label: demoText("Recherche", en: "Research"),
                       mascot: Mascot(shape: "cloud", color: "#3D84F5", eyes: "ovals", accessory: "glasses"),
                       pinned: true, busy: false, statusLine: nil, runStartedAt: nil, unread: 1,

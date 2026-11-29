@@ -232,9 +232,11 @@ extension BotService {
 }
 
 extension AppStore {
-    /// Seite „Nutzung und Verbrauch“ braucht Server 1.31 (Demo-Modus immer)
+    /// Seite „Nutzung und Verbrauch“ braucht Server 1.31 (Demo-Modus immer). Ab Server 1.5 meldet der Server das als
+    /// Kennung `usage_details`; die Versionsnummer folgt dort der App (1.5 ist numerisch kleiner als 1.31).
     var supportsUsageDetails: Bool {
         if isMock { return true }
+        if serverHealth?.usageDetails == true { return true }
         guard let v = serverVersion else { return false }
         let parts = v.split(separator: ".").compactMap { Int($0) }
         guard parts.count >= 2 else { return false }

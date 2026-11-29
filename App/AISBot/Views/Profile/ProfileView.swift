@@ -143,6 +143,9 @@ struct ProfileView: View {
             // Persönlichkeit und Teilen (meist einmal eingerichtet)
             GroupedSection(dividerInset: 50) {
                 ProfileNavRow(page: .library, value: ProfileSummary.library(store: store, chatID: bot.id))
+                if store.supportsKnowledge {
+                    ProfileNavRow(page: .knowledge)
+                }
                 ProfileNavRow(page: .model, value: BotModel.displayName(for: bot.model ?? BotModel.haiku.rawValue))
                 ProfileNavRow(page: .personality, value: ProfileSummary.voice(bot))
                 if store.canShare(bot.id) {
@@ -189,6 +192,9 @@ struct ProfileView: View {
             if access.computer.canView { computerSection(bot) }
             GroupedSection(dividerInset: 50) {
                 ProfileNavRow(page: .library, value: ProfileSummary.library(store: store, chatID: bot.id))
+                if store.supportsKnowledge(for: bot.id) {
+                    ProfileNavRow(page: .knowledge)
+                }
                 if access.role.canEdit { ProfileNavRow(page: .personality, value: ProfileSummary.voice(bot)) }
             }
             MuteProfileSection(chatID: bot.id)
@@ -401,6 +407,9 @@ struct RoutineRow: View {
         .groupedRow(vertical: 8)
         .contextMenu {
             Button { Task { await store.runRoutine(routine) } } label: { Label("Jetzt ausführen", systemImage: "play") }
+            if store.supportsDryRun, routine.kind != "erinnerung", store.access(for: routine.botId) == nil {
+                Button { Task { await store.dryRunRoutine(id: routine.id) } } label: { Label("Probelauf", systemImage: "flask") }
+            }
             if canPickModel { modelMenu }
             Button(role: .destructive) { confirmDelete = true } label: { Label("Löschen", systemImage: "trash") }
         }

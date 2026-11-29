@@ -803,7 +803,7 @@ struct VaultEditor: View {
             if let e = entry {
                 title = e.title; url = e.url ?? ""; username = e.username ?? ""; note = e.note ?? ""
             } else if initialPreview {
-                title = demoText("Kundenportal", en: "Customer Portal"); url = "https://portal.example.com/login"; username = "arman@example.com"
+                title = demoText("Kundenportal", en: "Customer Portal"); url = "https://portal.example.com/login"; username = DemoUser.email
                 password = "geheim123"
             }
         }

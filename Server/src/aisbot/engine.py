@@ -51,9 +51,9 @@ WEB_TOOLS_BASIC = [{"type": "web_search_20250305", "name": "web_search", "max_us
 TERMINAL_TOOL = {
     "name": "terminal",
     "description": (
-        "Führt einen Shell-Befehl (zsh) auf deinem macOS-Rechner aus und liefert stdout, stderr "
-        "und Rückgabecode. Für Dateien, schnelle Abfragen oder Programme starten (z. B. "
-        "`open -a Safari https://…`) oft schneller als Klicken."
+        "Führt einen Shell-Befehl (zsh) auf deinem Rechner (Mac oder Linux-Desktop) aus und liefert stdout, "
+        "stderr und Rückgabecode. Für Dateien, schnelle Abfragen oder Programme starten (Mac: "
+        "`open -a Safari https://…`, Linux: `xdg-open https://…`) oft schneller als Klicken."
     ),
     "input_schema": {
         "type": "object",
@@ -487,6 +487,7 @@ class Engine:
         on_line: Callable[[str], None] | None = None,
         on_text: Callable[[str], None] | None = None,
         on_screenshot: Callable[[int, str, bytes], None] | None = None,
+        on_thought: Callable[[str], None] | None = None,
         cancel: threading.Event | None = None,
         hub: ComputerHub | None = None,
         allow_computer: bool = True,
@@ -583,7 +584,11 @@ class Engine:
                 stop_reason = response.stop_reason or ""
 
                 for b in response.content:
-                    if b.type == "mcp_tool_use":
+                    if b.type == "thinking":
+                        # Denk-Zusammenfassung (display "summarized") für die Statuskarte (thoughts.py)
+                        if on_thought and (getattr(b, "thinking", "") or "").strip():
+                            on_thought(b.thinking)
+                    elif b.type == "mcp_tool_use":
                         line(mcp_line(b.server_name, b.name, b.input))
                     elif b.type == "server_tool_use" and b.name == "web_search":
                         q = (b.input or {}).get("query", "")

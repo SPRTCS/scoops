@@ -13,7 +13,7 @@ from importlib import import_module
 # die Funktion liefert die deutschen Texte (tests/test_i18n.py nimmt sie in die Prüfung auf).
 DATA_SOURCES = ("aisbot.models_catalog:i18n_texts",)
 
-AREAS = ("chat", "aufgaben", "server", "dienste", "engines", "kataloge")
+AREAS = ("chat", "aufgaben", "server", "dienste", "engines", "kataloge", "v15")
 
 
 def _load() -> tuple[dict, dict]:

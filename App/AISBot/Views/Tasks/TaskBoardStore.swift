@@ -28,8 +28,13 @@ final class TaskBoardStore {
     /// „Archiv leeren“ läuft
     private(set) var clearingArchive = false
 
+    /// Aufgaben geteilter Scoops (Server 1.41): Aufgaben-ID → Scoop. Nur ansehen, keine Aktionen.
+    private(set) var sharedTaskBots: [String: String] = [:]
+
     /// Setzt der AppStore (eigene Server-Verbindung, Fehleranzeige)
     @ObservationIgnored var service: () -> TaskBoardService? = { nil }
+    /// Mit mir geteilte Scoops und die Verbindung zu ihrem Server; setzt der AppStore
+    @ObservationIgnored var sharedSources: () -> [(botID: String, service: TaskBoardService)] = { [] }
     @ObservationIgnored var onError: (Error) -> Void = { _ in }
     /// Namen zum Durchsuchen (Scoop mit Rolle, bei Gruppen der Chat); setzt der AppStore
     @ObservationIgnored var searchNames: (BotTask) -> [String] = { _ in [] }
@@ -41,6 +46,7 @@ final class TaskBoardStore {
     func reset() {
         tasks = []
         details = [:]
+        sharedTaskBots = [:]
         loaded = false
         unavailable = nil
         filterBotID = nil
@@ -104,35 +110,70 @@ final class TaskBoardStore {
 
     /// Badge für die Leiste: Rückfragen/Freigaben + zu Prüfendes
     var attentionCount: Int {
-        tasks.filter { ($0.isWaiting && $0.waitingKind != "scoop") || $0.boardColumn == .review }.count
+        tasks.filter { !isShared($0.id) && (($0.isWaiting && $0.waitingKind != "scoop") || $0.boardColumn == .review) }.count
     }
+
+    /// Aufgabe eines mit mir geteilten Scoops (nur ansehen; prüfen und steuern darf der Inhaber)
+    func isShared(_ id: String) -> Bool { sharedTaskBots[id] != nil }
 
     func isBusy(_ id: String) -> Bool { busyIDs.contains(id) }
 
     // MARK: Laden
 
+    /// Eigene Aufgaben und die der mit mir geteilten Scoops (deren Server ab 1.41; ältere Server liefern Gästen
+    /// nichts, dann fehlen sie still).
     func load() async {
-        guard let service = service() else {
+        let own = service()
+        let shared = sharedSources()
+        guard own != nil || !shared.isEmpty else {
             unavailable = String(localized: "Das Aufgaben-Board gibt es nur auf deinem eigenen Server.")
             return
         }
         loading = true
         defer { loading = false }
-        do {
-            tasks = try await service.boardTasks(botID: nil, limit: 300)
-            loaded = true
-            unavailable = nil
-        } catch let error as APIError where error.status == 404 || error.status == 405 {
-            unavailable = String(localized: "Dein Server kennt das Aufgaben-Board noch nicht. Bitte auf Version 1.22 aktualisieren.")
-        } catch let error as APIError where error.status == 403 {
-            unavailable = String(localized: "Aufgaben sieht nur der Admin des Servers.")
-        } catch {
-            if !loaded { onError(error) }
+        var list: [BotTask] = []
+        var ownProblem: String?
+        var ownOK = own == nil
+        if let own {
+            do {
+                list = try await own.boardTasks(botID: nil, limit: 300)
+                ownOK = true
+            } catch let error as APIError where error.status == 404 || error.status == 405 {
+                ownProblem = String(localized: "Dein Server kennt das Aufgaben-Board noch nicht. Bitte auf Version 1.22 aktualisieren.")
+            } catch let error as APIError where error.status == 403 {
+                ownProblem = String(localized: "Aufgaben sieht nur der Admin des Servers.")
+            } catch {
+                if !loaded { onError(error) }
+                if loaded { return }  // Netzfehler: bisherigen Stand behalten
+            }
         }
+        let ownIDs = Set(list.map(\.id))
+        var sharedMap: [String: String] = [:]
+        for source in shared {
+            guard let found = try? await source.service.boardTasks(botID: source.botID, limit: 100) else { continue }
+            for t in found where !ownIDs.contains(t.id) && sharedMap[t.id] == nil {
+                list.append(t)
+                sharedMap[t.id] = source.botID
+            }
+        }
+        if !ownOK && sharedMap.isEmpty {
+            unavailable = ownProblem
+            return
+        }
+        tasks = list
+        sharedTaskBots = sharedMap
+        loaded = true
+        unavailable = nil
+    }
+
+    /// Verbindung für eine Aufgabe: eigener Server oder der Server des geteilten Scoops
+    private func service(for id: String) -> TaskBoardService? {
+        if let bot = sharedTaskBots[id] { return sharedSources().first { $0.botID == bot }?.service }
+        return service()
     }
 
     func loadDetail(_ id: String) async {
-        guard let service = service() else { return }
+        guard let service = service(for: id) else { return }
         do {
             let t = try await service.task(id: id)
             details[id] = t
@@ -152,6 +193,13 @@ final class TaskBoardStore {
     func apply(_ task: BotTask) {
         upsert(task, keepDetail: true)
         if details[task.id] != nil { scheduleDetailReload(task.id) }
+    }
+
+    /// `task.updated` vom Server eines geteilten Scoops
+    func applyShared(_ task: BotTask, botID: String) {
+        guard loaded else { return }
+        sharedTaskBots[task.id] = botID
+        apply(task)
     }
 
     /// `task.deleted`
@@ -178,6 +226,7 @@ final class TaskBoardStore {
             d.costUsd = t.costUsd
             d.note = t.note
             if let lines = message.meta.lines { d.lines = lines }
+            d.thought = message.meta.thought  // nur der aktuelle; fehlt er, ist er vorbei
             details[info.id] = d
         }
     }
@@ -242,7 +291,7 @@ final class TaskBoardStore {
     }
 
     func delete(_ id: String) async {
-        guard let service = service() else { return }
+        guard !isShared(id), let service = service() else { return }
         busyIDs.insert(id)
         defer { busyIDs.remove(id) }
         do {
@@ -252,7 +301,7 @@ final class TaskBoardStore {
     }
 
     private func perform(_ id: String, _ call: (TaskBoardService) async throws -> BotTask) async -> Bool {
-        guard let service = service() else { return false }
+        guard !isShared(id), let service = service() else { return false }
         busyIDs.insert(id)
         defer { busyIDs.remove(id) }
         do {
@@ -312,7 +361,7 @@ final class TaskBoardStore {
 
     /// Ablegen in einer Spalte: `true`, wenn der Zug erlaubt war.
     func drop(taskID: String, on column: TaskColumn) -> Bool {
-        guard let t = task(taskID) else { return false }
+        guard let t = task(taskID), !isShared(taskID) else { return false }
         if t.isScheduled && column == .open {
             Task { await update(taskID, patch: TaskPatch(backlog: true)) }
             return true

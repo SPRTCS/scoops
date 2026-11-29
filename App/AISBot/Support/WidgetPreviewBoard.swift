@@ -12,7 +12,7 @@ enum WidgetPreviewBoard {
                              unread: b.unread, lastMessagePreview: b.lastMessage?.previewText,
                              lastMessageAt: b.lastMessage?.createdAt)
         }
-        return WidgetSnapshot(generatedAt: Date(), userName: "Arman", bots: bots)
+        return WidgetSnapshot(generatedAt: Date(), userName: DemoUser.firstName, bots: bots)
     }
 
     static func boards() -> [(String, AnyView)] {

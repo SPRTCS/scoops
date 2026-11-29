@@ -55,6 +55,21 @@ KEY_ALIASES = {
 }
 
 
+# Linux-Desktop (Cua-Computer-Server mit pynput, docs/docker.md): andere Tastennamen als pyautogui auf dem Mac.
+# Command/Super wird dort zur Strg-Taste, weil Linux-Programme ihre Kürzel (Kopieren, Adressleiste …) auf Strg legen.
+LINUX_KEYS = {
+    "command": "ctrl", "option": "alt", "pageup": "page_up", "pagedown": "page_down", "capslock": "caps_lock",
+    "printscreen": "print_screen", "numlock": "num_lock", "scrolllock": "scroll_lock", "win": "cmd",
+}
+
+
+def to_linux_key(name: str) -> str:
+    k = to_pyautogui_key(name)
+    if name.strip().lower() in ("super", "super_l", "meta"):
+        return "cmd"  # echte Super-Taste (Startmenü), nur wenn ausdrücklich verlangt
+    return LINUX_KEYS.get(k, k)
+
+
 def to_pyautogui_key(name: str) -> str:
     k = name.strip()
     low = k.lower()
@@ -113,10 +128,17 @@ class HttpTransport:
 
     def alive(self) -> bool:
         try:
-            self.http.get(f"{self.base_url}/status", timeout=2).raise_for_status()
+            r = self.http.get(f"{self.base_url}/status", timeout=2)
+            r.raise_for_status()
+            try:
+                self.os_type = str(r.json().get("os_type") or self.os_type or "")
+            except Exception:  # noqa: BLE001
+                pass
             return True
         except Exception:  # noqa: BLE001
             return False
+
+    os_type: str = ""  # "linux" / "darwin" laut /status des Computer-Servers
 
 
 class Computer:
@@ -130,6 +152,19 @@ class Computer:
     @property
     def http(self) -> httpx.Client:  # Altlast: nur beim HTTP-Transport vorhanden
         return self.transport.http
+
+    @property
+    def linux(self) -> bool:
+        """Linux-Desktop statt Mac? Aus /status des Computer-Servers (Scoops Connect ist immer ein Mac)."""
+        tr = self.transport
+        if not isinstance(tr, HttpTransport):
+            return False
+        if not tr.os_type:
+            tr.alive()
+        return tr.os_type == "linux"
+
+    def _key(self, name: str) -> str:
+        return to_linux_key(name) if self.linux else to_pyautogui_key(name)
 
     # -- Transport ---------------------------------------------------------
     def cmd(self, name: str, /, **params) -> dict:
@@ -184,7 +219,7 @@ class Computer:
 
     # -- Eingaben ----------------------------------------------------------
     def _with_modifiers(self, modifiers: str | None, action) -> None:
-        mods = [to_pyautogui_key(m) for m in modifiers.split("+")] if modifiers else []
+        mods = [self._key(m) for m in modifiers.split("+")] if modifiers else []
         for m in mods:
             self.cmd("key_down", key=m)
         try:
@@ -243,15 +278,19 @@ class Computer:
         self.cmd("type_text", text=text)
 
     def key(self, combo: str, repeat: int = 1) -> None:
-        keys = [to_pyautogui_key(k) for k in combo.split("+")]
+        keys = [self._key(k) for k in combo.split("+")]
         for _ in range(max(1, int(repeat or 1))):
             if len(keys) == 1:
                 self.cmd("press_key", key=keys[0])
             else:
                 self.cmd("hotkey", keys=keys)
+        if len(keys) > 1 and self.linux:
+            # Linux-Desktop: Programme brauchen nach einem Kürzel (Strg+L, Strg+T …) einen Moment für den Fokus,
+            # sonst gehen die ersten getippten Zeichen verloren (gemessen: „https://“ → „tps://“).
+            time.sleep(0.4)
 
     def hold_key(self, combo: str, duration: float) -> None:
-        keys = [to_pyautogui_key(k) for k in combo.split("+")]
+        keys = [self._key(k) for k in combo.split("+")]
         for k in keys:
             self.cmd("key_down", key=k)
         time.sleep(min(float(duration), 30))
@@ -259,4 +298,8 @@ class Computer:
             self.cmd("key_up", key=k)
 
     def shell(self, command: str) -> dict:
+        if self.linux:
+            # Der Computer-Server startet Befehle mit /bin/sh (unter Debian dash); die Werkzeuge schreiben zsh wie am Mac
+            import shlex
+            command = "exec /bin/zsh -c " + shlex.quote(command)
         return self.cmd("run_command", command=command)

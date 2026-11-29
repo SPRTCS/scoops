@@ -207,9 +207,9 @@ def _search_score(item: dict, q: str) -> int:
 
 
 def _key() -> str | None:
-    r = subprocess.run(["security", "find-generic-password", "-s", kc("composio"), "-a", "api-key", "-w"],
-                       capture_output=True, text=True)
-    return r.stdout.strip() or None if r.returncode == 0 else None
+    """Composio-Schlüssel aus dem Geheimnis-Speicher (macOS: Schlüsselbund; Linux/Docker: Datei oder COMPOSIO_API_KEY)."""
+    from . import secrets_store
+    return (secrets_store.get_secret(kc("composio"), "api-key") or "").strip() or None
 
 
 def _age_s(iso: str | None) -> float:

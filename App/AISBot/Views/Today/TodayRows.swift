@@ -422,6 +422,8 @@ private struct TodayScoopIcon: View {
 /// Routine, Erinnerung oder geplante Aufgabe mit Uhrzeit und Scoop.
 struct TodayPlannedRow: View {
     let item: TodayPlannedItem
+    /// Name des Scoops in der zweiten Zeile (entfällt in der Gruppe „Nach Scoop“, dort steht er darüber)
+    var showsScoop = true
     var action: () -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.theme) private var theme
@@ -445,7 +447,7 @@ struct TodayPlannedRow: View {
     }
 
     private var detail: String {
-        var parts = [bot?.name ?? "Scoop", mode.title]
+        var parts = showsScoop ? [bot?.name ?? "Scoop", mode.title] : [mode.title]
         if case .routine(let r) = item, let more = r.moreToday, more > 0 {
             parts.append(String(localized: "danach noch \(more)× heute", comment: "Weitere Läufe einer Routine heute"))
         }
@@ -532,6 +534,8 @@ struct TodayDoneRow: View {
     let item: TodayDoneItem
     /// Seit dem letzten Besuch dazugekommen
     var isNew = false
+    /// Name des Scoops in der zweiten Zeile (entfällt in der Gruppe „Nach Scoop“, dort steht er darüber)
+    var showsScoop = true
     var action: () -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.theme) private var theme
@@ -582,7 +586,9 @@ struct TodayDoneRow: View {
                             .foregroundStyle(theme.textPrimary)
                         if isNew { UnreadDot() }
                     }
-                    Text("\(bot?.name ?? "Scoop") · \(kind)")
+                    Group {
+                        if showsScoop { Text("\(bot?.name ?? "Scoop") · \(kind)") } else { Text(kind) }
+                    }
                         .appFont(13)
                         .foregroundStyle(theme.textSecondary)
                 }
@@ -722,16 +728,13 @@ struct TodaySidebarRow: View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Button { store.openToday() } label: {
             VStack(alignment: .leading, spacing: standalone ? 9 : 8) {
-                // „Heute“ und daneben das kurze Datum („Sa., 21. Nov.“)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Heute")
-                        .appFont(standalone ? 21 : 17, weight: .bold)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(today.clock.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Formatting.locale)))
-                        .appFont(standalone ? 15 : 13, weight: .medium)
-                        .foregroundStyle(theme.textSecondary)
+                // „Heute“ und daneben das kurze Datum („Sa., 21. Nov.“); in der schmalen Seitenleiste (iPad, neben
+                // der Braindump-Kachel) kürzer („21. Nov.“) und notfalls ohne Datum statt abgeschnitten
+                ViewThatFits(in: .horizontal) {
+                    titleLine(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                    titleLine(.dateTime.day().month(.abbreviated))
+                    titleLine(nil)
                 }
-                .adaptiveLineLimit(1, large: 1, accessibility: 2)
                 content
             }
             .accessibilityElement(children: .ignore)
@@ -743,12 +746,25 @@ struct TodaySidebarRow: View {
             .contentShape(shape)
         }
         .buttonStyle(HoverButtonStyle(radius: 18))
-        .padding(.horizontal, 12)
         .animation(.snappy(duration: 0.25), value: counters.map(\.1))
         .accessibilityAddTraits(selected ? .isSelected : [])
         #if os(macOS)
         .help("Heute (⇧⌘H)")
         #endif
+    }
+
+    private func titleLine(_ format: Date.FormatStyle?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("Heute")
+                .appFont(standalone ? 21 : 17, weight: .bold)
+                .foregroundStyle(theme.textPrimary)
+            if let format {
+                Text(today.clock.formatted(format.locale(Formatting.locale)))
+                    .appFont(standalone ? 15 : 13, weight: .medium)
+                    .foregroundStyle(theme.textSecondary)
+            }
+        }
+        .adaptiveLineLimit(1, large: 1, accessibility: 2)
     }
 
     @ViewBuilder private var content: some View {
@@ -757,11 +773,12 @@ struct TodaySidebarRow: View {
         } else if counters.isEmpty {
             Text("Alles ruhig").appFont(standalone ? 15 : 13).foregroundStyle(theme.textSecondary)
         } else {
-            // Immer eine Zeile: mit Bezeichnung, wenn sie passt, sonst nur Symbol und Zahl
+            // Eine Zeile mit Bezeichnung, wenn sie passt, sonst nur Symbol und Zahl. Ganz schmal (Seitenleiste mit der
+            // Braindump-Kachel daneben, viele Zähler): Zähler brechen in eine zweite Zeile um, statt überzustehen.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { chips(counters, labels: true) }
                 HStack(spacing: 6) { chips(counters, labels: false) }
-                HStack(spacing: 4) { chips(counters, labels: false, small: true) }
+                FlowRow(spacing: 4, lineSpacing: 4) { chips(counters, labels: false, small: true) }
             }
         }
     }

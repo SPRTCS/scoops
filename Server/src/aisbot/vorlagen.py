@@ -561,6 +561,16 @@ def register(app, *, auth, service, connections, bot_or_404, models) -> None:
         names += [n.split()[0] for n in names if n and " " in n]
         return export(db, db.bot_row(bot_id), owner_names=names, apps=connected_apps(), mcp=mcp_servers())
 
+    @app.get("/api/templates/gallery", dependencies=[Depends(auth)])
+    def template_gallery():
+        """Kuratierte Vorlagen-Galerie (v1.5): fertige `.scoop`-Vorlagen direkt zum Import in der App."""
+        from . import gallery
+        items = gallery.list_gallery()
+        for item in items:
+            reqs = item.get("requires") or []
+            item["requires"] = [{**q, "status": requirement_status(q)} for q in reqs]
+        return items
+
     @app.post("/api/templates/check", dependencies=[Depends(auth)])
     async def check_template(request: Request):
         """Vorlage prüfen, ohne etwas anzulegen (Vorschau vor dem Import)."""

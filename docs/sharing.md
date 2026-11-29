@@ -53,6 +53,19 @@ Ein geteilter Scoop hat **einen gemeinsamen Chat**. Alle Berechtigten sehen alle
 den Absender (Name, kleines Bild), wie in einer Gruppe. Läuft der Scoop schon, werden neue Nachrichten wie bisher
 eingereiht.
 
+**Eigener Chat pro Person (v1.5, `chat_mode: "private"`):** Jeder Gast schreibt in einem eigenen Chat mit der internen
+ID `p_<bot_id>__<user_id>`; nach außen (REST, WebSocket, Push, Suche) heißt er weiter wie der Scoop (`bot_id`).
+Charakter, Fähigkeiten und Wissensbasis bleiben gemeinsam, der Verlauf ist getrennt:
+
+- Gäste sehen nur ihren eigenen Chat: Verlauf, Suche (`/api/search`), Ausschnitt um eine Fundstelle, Bibliothek
+  (Hoch- und Herunterladen) und Lesestatus. Den Hauptchat des Admins und die Chats anderer Gäste erreichen sie nicht,
+  auch nicht über bekannte Nachrichten- oder Datei-IDs (Reagieren, Karten beantworten, Datei laden → 403).
+- Der Stopp-Knopf eines Gasts hält nur seinen eigenen Lauf an.
+- Antworten des Scoops gehen als Push nur an die Geräte dieses Gasts, nie an den Admin oder andere Gäste. Freigaben
+  entscheidet weiter der Admin (Mitteilung nennt den Scoop).
+- **Kein Gedächtnis aus privaten Chats:** Das Gedächtnis des Scoops steht in jedem Prompt, also auch bei anderen
+  Gästen. `merken` lehnt in privaten Gast-Läufen deshalb ab; der Scoop merkt sich nur im laufenden Gespräch etwas.
+
 ## Einladen
 
 1. Admin: Scoop-Profil → **Teilen** → **Person einladen** → Rolle + Rechner-Zugriff wählen → **Einladungslink**
@@ -242,12 +255,24 @@ außer dem Absender. Gast-Mitteilungen tragen kein `aps.badge` und zusätzlich
 `{"shared": true, "server_id": "<Convex-Server-ID>", "owner_id", "bot_id", "chat_id", "message_id", "author_name"}`.
 Freigabe-Anfragen gehen nur an den Admin.
 
+### Server 1.41: Aufgaben geteilter Scoops im Board
+
+- `GET /api/tasks?bot=<geteilter Scoop>` und `GET /api/tasks/{id}` für Gäste ab Rolle „Lesen“: nur Aufgaben im Chat
+  dieses Scoops (Aufgaben in Gruppen nie), ohne `cost_usd`, `budget_usd`, `billing` und `access` (Ordner auf dem Mac des
+  Inhabers); Routinen nur mit Rolle „Bearbeiten“ (`server.guest_task`). Ohne `bot` → 403.
+- `task.updated` geht an Gäste derselben Scoops (gleich umgeformt), `task.deleted` nicht (die App gleicht beim Laden ab).
+- Steuern (starten, abhaken, anhalten, archivieren, löschen) bleibt beim Inhaber. `/api/shared/me` meldet `tasks: true`.
+- App: Das Board lädt zusätzlich über die Gast-Verbindungen; geteilte Aufgaben sind nur zum Ansehen (keine Knöpfe,
+  kein Ziehen, zählen nicht zum Badge) und zeigen im Detail, wer sie steuert.
+
 ### Server: Admin
 
 - Scoop-JSON (Admin) zusätzlich: `"shared": {"count": 1, "members": [{"share_id", "user_id", "name", "role", "computer"}]}`,
   `"guest_tools": {"web": true, "computer": false, "apps": ["gmail", …], "mcp": ["atrium", …], "phone": false, "mail": false}`,
   `"guest_budget": 2.0` (US-$ pro Gast und Tag).
 - `PATCH /api/bots/{id}` akzeptiert zusätzlich `guest_tools` (Teilobjekt, unbekannte Schlüssel fallen weg) und `guest_budget` (0–100).
+- Seit Server 1.5: `guest_abo` (bool, Standard `false`, nur Admin) im Scoop-JSON, in `GET /api/bots/{id}/sharing` und
+  in `PATCH /api/bots/{id}`: Gast-Läufe über das KI-Abo des Admins statt über den API-Schlüssel (siehe docs/abos.md).
 - `GET /api/bots/{id}/sharing` → `{"guest_tools", "guest_budget", "members": […], "options": {"apps": [{"id": "gmail", "name": "Gmail"}],
   "mcp": [{"id": "atrium", "name": "Atrium"}], "phone": bool, "mail": bool, "computer": true, "web": true}}` (Auswahl für „Werkzeuge für Geteilte“).
 - `POST /api/shares/refresh` → `{"ok": true, "shares": <Anzahl>}`: nach jeder Änderung über Convex aufrufen, dann wirkt sie sofort.

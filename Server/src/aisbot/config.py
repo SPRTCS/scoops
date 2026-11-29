@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 from dataclasses import dataclass
 
 from .i18n import tx
@@ -14,20 +13,18 @@ KEYCHAIN_ACCOUNT = "api-key"
 
 
 def anthropic_api_key() -> str:
-    """Liest den API-Schlüssel. Umgebungsvariable hat Vorrang, sonst Schlüsselbund."""
+    """Liest den API-Schlüssel. Umgebungsvariable hat Vorrang, sonst Geheimnis-Speicher (Schlüsselbund auf macOS,
+    verschlüsselte Datei auf Linux/Docker, secrets_store.py)."""
     key = os.environ.get("ANTHROPIC_API_KEY")
     if key:
         return key
-    out = subprocess.run(
-        ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"],
-        capture_output=True,
-        text=True,
-    )
-    if out.returncode != 0 or not out.stdout.strip():
+    from . import secrets_store
+    val = (secrets_store.get_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT) or "").strip()
+    if not val:
         raise RuntimeError(
             tx("Kein API-Schlüssel gefunden (Schlüsselbund-Eintrag '{service}').", service=KEYCHAIN_SERVICE)
         )
-    return out.stdout.strip()
+    return val
 
 
 # Modelle, Rang, Preise und Wege kommen aus dem Modellkatalog (models_catalog.py, docs/modelle.md). Die Namen hier

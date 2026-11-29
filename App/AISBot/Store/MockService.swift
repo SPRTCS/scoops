@@ -61,6 +61,8 @@ final class MockService: BotService {
             messages[ComfortDemo.chatID] = ComfortDemo.longHistory(count: n, before: existing.first?.createdAt ?? Date()) + existing
         }
         applyDemoMutes()  // `-mutedemo`: Beispiel für stumme Chats (MockService+Ruhe.swift)
+        // `-dryrundemo`: Probelauf-Karte in Milas Chat (MockService+V15.swift)
+        if let demo = Self.dryRunDemoMessage { messages["b_mila", default: []].append(demo) }
     }
 
     // MARK: Einführung im Demo-Modus
@@ -202,9 +204,12 @@ final class MockService: BotService {
         // kein Stummschalten, keine Ruhezeiten, keine Vorlagen).
         // Seite „Heute“ nur auf dem eigenen Demo-Server (Gast-Verbindungen bekommen sie nicht)
         let modern = !ProcessInfo.processInfo.arguments.contains("-oldserver")
-        return Health(ok: true, version: "demo", userName: "Arman", search: modern, messageEdit: modern,
+        return Health(ok: true, version: "demo", userName: DemoUser.firstName, search: modern, messageEdit: modern,
                       today: modern && guestServer == nil, mute: modern, quietHours: modern,
-                      templates: modern ? 1 : nil, taskArchiveCleanup: modern)
+                      templates: modern ? 1 : nil, taskArchiveCleanup: modern,
+                      triggers: modern, braindump: modern, interactiveCards: modern, taskChains: modern,
+                      dryRun: modern, taskDiffs: modern, knowledge: modern, templateGallery: modern,
+                      privateGuestChats: modern)
     }
 
     func bots() async throws -> [Bot] {
@@ -223,8 +228,8 @@ final class MockService: BotService {
             emit(.botTyping(chatId: bot.id, botId: bot.id, typing: true))
             guard await pause(1.2) else { return }
             let hello = Message(id: nextID("m"), botId: bot.id, role: .bot,
-                                text: demoText("Hi Arman, ich bin **\(bot.name)**! Sag mir einfach, wobei ich dir helfen soll, und ich merke mir, wie du es haben willst.",
-                                                en: "Hi Arman, I’m **\(bot.name)**! Just tell me what you’d like help with, and I’ll remember how you like things done."),
+                                text: demoText("Hi \(DemoUser.firstName), ich bin **\(bot.name)**! Sag mir einfach, wobei ich dir helfen soll, und ich merke mir, wie du es haben willst.",
+                                                en: "Hi \(DemoUser.firstName), I’m **\(bot.name)**! Just tell me what you’d like help with, and I’ll remember how you like things done."),
                                 createdAt: Date())
             messages[bot.id, default: []].append(hello)
             emit(.botTyping(chatId: bot.id, botId: bot.id, typing: false))
@@ -384,7 +389,7 @@ final class MockService: BotService {
             let group = ChatGroup.isGroupID(m.chatId)
             let chatName = group ? groupList.first { $0.id == m.chatId }?.name : bots.first { $0.id == m.chatId }?.name
             let author = m.meta.authorId ?? (group ? nil : m.chatId)
-            let authorName = m.role == .user ? (m.meta.authorName ?? "Arman") : (bots.first { $0.id == author }?.name ?? chatName)
+            let authorName = m.role == .user ? (m.meta.authorName ?? DemoUser.firstName) : (bots.first { $0.id == author }?.name ?? chatName)
             return SearchHit(messageId: m.id, chatId: m.chatId, chatKind: group ? "group" : "bot", chatName: chatName,
                              role: m.role, authorId: m.role == .user ? m.meta.authorUserId : author, authorName: authorName,
                              createdAt: m.createdAt, snippet: snippet, marks: marks)
@@ -483,7 +488,7 @@ final class MockService: BotService {
         if text.isEmpty, m.meta.fileIds?.isEmpty == false { text = demoText("Anhang", en: "Attachment") }
         if m.role == .user {
             return ReplyRef(id: m.id, role: "user", authorId: m.meta.authorUserId,
-                            authorName: m.meta.authorName ?? "Arman", text: text)
+                            authorName: m.meta.authorName ?? DemoUser.firstName, text: text)
         }
         let author = m.meta.authorId ?? chatID
         return ReplyRef(id: m.id, role: "bot", authorId: author,
@@ -539,13 +544,27 @@ final class MockService: BotService {
                                     demoText("Sucht im Netz", en: "Searches the web"),
                                     demoText("Vergleicht Ergebnisse", en: "Compares results")]
                                  : (voice ? [answer] : [demoText("Schaut in sein Gedächtnis", en: "Checks its memory"), answer])
-        for step in steps {
+        // Aktueller Gedanke des Modells (Server 1.42.1, `meta.thought`): ersetzt den vorigen
+        let thoughts: [Int: String] = voice ? [:] : usesComputer
+            ? [0: demoText("Dafür brauche ich aktuelle Infos aus dem Netz, also öffne ich den Browser.",
+                           en: "I need current information from the web for this, so I’ll open the browser."),
+               2: demoText("Mehrere Treffer. Ich vergleiche die zwei, drei verlässlichsten Quellen.",
+                           en: "Several results. I’ll compare the two or three most reliable sources.")]
+            : [0: demoText("Erst schauen, was ich dazu schon weiß.", en: "First, let me check what I already know about this.")]
+        for (idx, step) in steps.enumerated() {
+            if let thought = thoughts[idx] {
+                guard await pause(0.9) else { return }
+                status.meta.thought = thought
+                replace(status)
+                emit(.messageUpdated(status))
+            }
             guard await pause(voice ? 0.6 : 1.1) else { return }
             status.meta.lines?.append(step)
             replace(status)
             emit(.messageUpdated(status))
         }
         guard await pause(0.6) else { return }
+        status.meta.thought = nil
         status.meta.state = "done"
         status.meta.finishedAt = Date()
         status.meta.costUsd = 0.0014
@@ -1140,7 +1159,7 @@ final class MockService: BotService {
         // Demo: nach 6 s gilt die Anmeldung als erfolgreich
         if let p = pendingLinks[id], Date().timeIntervalSince(p.created) > 6 {
             connectionData.apps[a].accounts[i].status = "active"
-            connectionData.apps[a].accounts[i].email = "arman.demo@example.com"
+            connectionData.apps[a].accounts[i].email = "alex.demo@example.com"
             if let old = p.replaces { connectionData.apps[a].accounts.removeAll { $0.id == old } }
             pendingLinks[id] = nil
         }
@@ -1664,7 +1683,7 @@ enum MockFiles {
 
         - [x] Preise erfasst
         - [ ] Screenshots der neuen Funktionen
-        - [ ] Rückmeldung von Arman
+        - [ ] Rückmeldung von \(DemoUser.firstName)
 
         ---
 
@@ -1698,7 +1717,7 @@ enum MockFiles {
 
         - [x] Prices collected
         - [ ] Screenshots of the new features
-        - [ ] Feedback from Arman
+        - [ ] Feedback from \(DemoUser.firstName)
 
         ---
 
