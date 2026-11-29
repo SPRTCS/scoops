@@ -121,6 +121,7 @@ struct ServerSettingsView: View {
 
             Section("KI-Schlüssel") {
                 KeysStep(controller: controller)
+                Button("Apps verbinden einrichten …") { openSetup(.apps) }
             }
 
             Section("Dieser Mac als Rechner") {
@@ -155,20 +156,20 @@ struct ServerSettingsView: View {
             Section("Erreichbarkeit") {
                 LabeledContent("Adresse") {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(m.publicURL.isEmpty ? String(localized: "nur auf diesem Mac") : m.publicURL).textSelection(.enabled)
+                        Text(m.publicURL.isEmpty ? String(localized: "nur hier am Mac") : m.publicURL).textSelection(.enabled)
                         Text(controller.reachabilityKind).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if !m.lanURL.isEmpty, m.lanURL != m.publicURL {
-                    LabeledContent("Heim-WLAN") { Text(m.lanURL).textSelection(.enabled) }
+                    LabeledContent("Im eigenen WLAN") { Text(m.lanURL).textSelection(.enabled) }
                 }
-                LabeledContent("Lokal") { Text(m.baseURL.absoluteString).textSelection(.enabled) }
+                LabeledContent("Hier am Mac") { Text(m.baseURL.absoluteString).textSelection(.enabled) }
                 if controller.tailscaleChecked {
                     if controller.tailscaleEntries.isEmpty {
                         LabeledContent("Tailscale") { Text("keine Freigabe aktiv").foregroundStyle(.secondary) }
                     } else {
                         ForEach(controller.tailscaleEntries) { e in
-                            LabeledContent(e.funnel ? "Tailscale Funnel" : "Tailscale Serve" as String) {
+                            LabeledContent(e.funnel ? "Von überall (Tailscale)" : "Nur deine Geräte (Tailscale)") {
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text("\(e.url) → \(e.target)").textSelection(.enabled)
                                     if let tp = e.targetPort, tp != m.port, e.url == m.publicURL || e.url == m.tailnetURL {
@@ -180,12 +181,12 @@ struct ServerSettingsView: View {
                     }
                 }
                 if !m.publicURL.isEmpty, !m.publicURL.hasPrefix("https://") {
-                    Text("Diese Adresse funktioniert nur, wenn das iPhone im selben WLAN ist. Für unterwegs: „Erreichbarkeit einrichten …“ → Tailscale.")
+                    Text("Diese Adresse funktioniert nur im eigenen WLAN. Damit deine Scoops auch unterwegs antworten: „Erreichbarkeit einrichten …“ → „Von überall erreichbar machen“.")
                         .font(.caption).foregroundStyle(.orange)
                 }
                 HStack {
                     Button("Erreichbarkeit einrichten …") { openSetup(.reach) }
-                    Button("Öffentliche Adresse kopieren") {
+                    Button("Adresse kopieren") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(m.publicURL, forType: .string)
                     }

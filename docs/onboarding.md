@@ -162,7 +162,7 @@ xcrun xcresulttool export attachments --path /tmp/onboarding.xcresult --output-p
 ## Abstimmung mit dem Assistenten von AIS Scoops Server
 
 - **Schrittnamen im Mac-Assistenten:** 1 Willkommen, 2 **Mit der App verbinden** (zeigt den Kopplungscode), 3 KI-Zugang,
-  4 Diesen Mac freigeben, 5 **Von unterwegs erreichbar**, 6 Dauerbetrieb, 7 Fertig. Die App verweist mit genau diesen
+  4 Apps verbinden (Composio), 5 Diesen Mac freigeben, 6 **Von unterwegs erreichbar**, 7 Dauerbetrieb, 8 Fertig. Die App verweist mit genau diesen
   Namen darauf (Server-Schritt, Blatt „Server hinzufügen“, Hinweise bei fehlender Adresse und „nicht erreichbar“).
 - **QR-Code für den Kopplungscode:** Der Einstieg in der App ist da (`aisscoops://link?code=…`, siehe „Kopplungslink“).
   Der Mac-Assistent kann den QR-Code mit genau dieser Adresse zeigen.

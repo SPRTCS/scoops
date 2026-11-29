@@ -4,7 +4,8 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// Einrichtungsassistent von „AIS Scoops Server“ (Ablauf in docs/installation.md):
-/// Willkommen → Mit der App verbinden → KI-Zugang → Diesen Mac freigeben → Von unterwegs → Dauerbetrieb → Fertig.
+/// Willkommen → Mit der App verbinden → KI-Zugang → Apps verbinden → Diesen Mac freigeben → Von unterwegs →
+/// Dauerbetrieb → Fertig. Jede Karte zeigt, wo der Schritt passiert (hier am Mac, in der App, im Browser).
 ///
 /// Links zeigt eine Seitenleiste alle Schritte mit ihrem Stand; erreichte Schritte lassen sich dort anklicken, „Zurück“
 /// geht immer. Der aktuelle Schritt wird gespeichert (`ServerController.savedSetupStep`), damit es nach einem
@@ -64,6 +65,7 @@ struct ServerSetupView: View {
         case .welcome: WelcomeStep(controller: controller)
         case .account: AccountStep(controller: controller, userName: $userName)
         case .keys: AccessStep(controller: controller)
+        case .apps: AppsStep(controller: controller)
         case .mac: ThisMacStep(controller: controller)
         case .reach: ReachStep(controller: controller)
         case .awake: AwakeStep(controller: controller)
@@ -114,6 +116,7 @@ struct ServerSetupView: View {
     private var stepComplete: Bool {
         switch step {
         case .account: manager.linked
+        case .apps: controller.modelKey(.composio)
         case .mac: controller.thisMacRegistered
         case .reach: !manager.publicURL.isEmpty
         default: false
@@ -145,7 +148,7 @@ struct ServerSetupView: View {
 }
 
 enum SetupStep: Int, CaseIterable, Comparable {
-    case welcome, account, keys, mac, reach, awake, done
+    case welcome, account, keys, apps, mac, reach, awake, done
 
     static func < (a: SetupStep, b: SetupStep) -> Bool { a.rawValue < b.rawValue }
 
@@ -158,7 +161,19 @@ enum SetupStep: Int, CaseIterable, Comparable {
         switch self {
         case .account, .keys: .required
         case .awake: .recommended
-        case .mac, .reach: .optional
+        case .apps, .mac, .reach: .optional
+        case .welcome, .done: nil
+        }
+    }
+
+    /// Wo der Schritt passiert (Übersicht auf der Willkommensseite)
+    var place: LocalizedStringKey? {
+        switch self {
+        case .account: "am Mac und in der App"
+        case .keys: "am Mac, Anmeldung im Browser"
+        case .apps: "im Browser und am Mac"
+        case .mac, .awake: "am Mac"
+        case .reach: "am Mac, einmal im Browser bestätigen"
         case .welcome, .done: nil
         }
     }
@@ -167,7 +182,7 @@ enum SetupStep: Int, CaseIterable, Comparable {
     var skipTitle: String? {
         switch self {
         case .account: String(localized: "Später verbinden")
-        case .mac, .reach: String(localized: "Überspringen")
+        case .apps, .mac, .reach: String(localized: "Überspringen")
         default: nil
         }
     }
@@ -177,6 +192,7 @@ enum SetupStep: Int, CaseIterable, Comparable {
         case .welcome: String(localized: "Willkommen", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
         case .account: String(localized: "Mit der App verbinden", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
         case .keys: String(localized: "KI-Zugang", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
+        case .apps: String(localized: "Apps verbinden", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
         case .mac: String(localized: "Diesen Mac freigeben", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
         case .reach: String(localized: "Von unterwegs erreichbar", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
         case .awake: String(localized: "Dauerbetrieb", comment: "Schritt des Einrichtungsassistenten (Seitenleiste)")
@@ -189,6 +205,7 @@ enum SetupStep: Int, CaseIterable, Comparable {
         case .welcome: String(localized: "Willkommen bei AIS Scoops Server")
         case .account: String(localized: "Mit AIS Scoops verbinden")
         case .keys: String(localized: "KI-Zugang einrichten")
+        case .apps: String(localized: "Gmail, Kalender, Notion & Co. verbinden?")
         case .mac: String(localized: "Diesen Mac für die Scoops freigeben")
         case .reach: String(localized: "Von unterwegs erreichbar machen")
         case .awake: String(localized: "Damit deine Scoops immer können")
@@ -202,8 +219,9 @@ enum SetupStep: Int, CaseIterable, Comparable {
         case .welcome: String(localized: "Deine eigenen Scoops, auf deinem Mac. Der Assistent begleitet dich Schritt für Schritt.")
         case .account: String(localized: "Damit AIS Scoops auf iPhone, iPad oder Mac diesen Server findet und dir Mitteilungen schicken kann.")
         case .keys: String(localized: "Deine Scoops denken mit einem KI-Modell. Ohne Abo oder Schlüssel können sie nicht antworten.")
+        case .apps: String(localized: "Auf Wunsch lesen deine Scoops E-Mails, tragen Termine ein oder legen Notizen an. Dafür nutzt AIS Scoops den Dienst Composio.")
         case .mac: String(localized: "Damit Scoops auf diesem Mac Programme öffnen, klicken und tippen können. Ohne diesen Schritt chatten sie nur.")
-        case .reach: String(localized: "Ohne diesen Schritt erreicht AIS Scoops den Server nur, wenn du direkt an diesem Mac bist.")
+        case .reach: String(localized: "Damit deine Scoops auch antworten, wenn du unterwegs bist. Ohne diesen Schritt klappt es nur, solange iPhone und Mac im selben WLAN sind oder du direkt am Mac sitzt.")
         case .awake: String(localized: "Scoops arbeiten auch, wenn du nicht am Mac sitzt, etwa für Erinnerungen oder Aufgaben von unterwegs.")
         case .done: String(localized: "Prüfe kurz, ob alles steht. Danach geht es in der App weiter.")
         }
@@ -214,6 +232,7 @@ enum SetupStep: Int, CaseIterable, Comparable {
         case .welcome: "hand.wave"
         case .account: "iphone.and.arrow.forward"
         case .keys: "sparkles"
+        case .apps: "square.grid.2x2"
         case .mac: "desktopcomputer"
         case .reach: "network"
         case .awake: "bolt.horizontal.circle"
@@ -281,6 +300,7 @@ private struct SetupSidebar: View {
         case .welcome: m.phase == .running
         case .account: m.linked
         case .keys: controller.hasModelAccess
+        case .apps: controller.modelKey(.composio)
         case .mac: controller.thisMacRegistered
         case .reach: !m.publicURL.isEmpty
         case .awake: s < furthest ? controller.keepSystemAwake : nil
@@ -427,6 +447,8 @@ struct SetupCard<Content: View>: View {
     var number: Int?
     var symbol: String?
     var title: LocalizedStringKey?
+    /// Wo dieser Schritt passiert (hier am Mac, in der App, im Browser)
+    var place: SetupPlace?
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -442,7 +464,13 @@ struct SetupCard<Content: View>: View {
                 Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 6) {
-                if let title { Text(title).font(.headline) }
+                if title != nil || place != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if let title { Text(title).font(.headline) }
+                        Spacer(minLength: 0)
+                        if let place { PlaceChip(place: place) }
+                    }
+                }
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -450,6 +478,77 @@ struct SetupCard<Content: View>: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Wo ein Schritt passiert. Macht sichtbar, wann es vom Server-Mac in die App (oder den Browser) geht und zurück.
+enum SetupPlace {
+    case mac, app, browser
+
+    var symbol: String {
+        switch self {
+        case .mac: "desktopcomputer"
+        case .app: "iphone"
+        case .browser: "safari"
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .mac: "Hier am Mac"
+        case .app: "In AIS Scoops"
+        case .browser: "Im Browser"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .mac: .accentColor
+        case .app: .purple
+        case .browser: .teal
+        }
+    }
+}
+
+struct PlaceChip: View {
+    let place: SetupPlace
+    var body: some View {
+        Label(place.label, systemImage: place.symbol)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(place.color)
+            .background(Capsule().fill(place.color.opacity(0.13)))
+            .fixedSize()
+    }
+}
+
+/// Deutlicher Hinweis auf einen Gerätewechsel („Jetzt in AIS Scoops weiter“ / „Zurück am Mac“).
+struct HandoffBanner: View {
+    let from: SetupPlace
+    let to: SetupPlace
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            HStack(spacing: 6) {
+                Image(systemName: from.symbol).foregroundStyle(.secondary)
+                Image(systemName: "arrow.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Image(systemName: to.symbol).foregroundStyle(to.color)
+            }
+            .font(.title2)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(to.color.opacity(0.10)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(to.color.opacity(0.25)))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -510,18 +609,22 @@ private struct WelcomeStep: View {
                 Bullet(symbol: "apple.logo", text: "Ein **Apple-Konto**, damit du dich in AIS Scoops mit „Mit Apple anmelden“ anmeldest")
                 Bullet(symbol: "iphone", text: "**AIS Scoops aus dem App Store** auf iPhone, iPad oder Mac")
                 Bullet(symbol: "sparkles", text: "Ein **KI-Abo** (Claude Pro oder Max, ChatGPT Plus oder Pro) **oder** einen API-Schlüssel von Anthropic oder OpenAI")
-                Bullet(symbol: "point.3.connected.trianglepath.dotted", text: "Optional: **Tailscale**, wenn du deine Scoops auch unterwegs nutzen möchtest")
+                Bullet(symbol: "square.grid.2x2", text: "Optional: ein kostenloses **Composio**-Konto, wenn deine Scoops Gmail, Kalender & Co. nutzen sollen")
+                Bullet(symbol: "point.3.connected.trianglepath.dotted", text: "Optional: ein kostenloses **Tailscale**-Konto, wenn deine Scoops auch unterwegs antworten sollen")
             }
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("So geht es weiter (etwa 10 Minuten)").font(.headline)
-                ForEach([SetupStep.account, .keys, .mac, .reach, .awake], id: \.self) { s in
+                ForEach([SetupStep.account, .keys, .apps, .mac, .reach, .awake], id: \.self) { s in
                     HStack(spacing: 10) {
                         Image(systemName: s.symbol).foregroundStyle(.tint).frame(width: 22).accessibilityHidden(true)
                         Text(s.title)
                         if let need = s.need, need != .required { NeedBadge(need: need) }
+                        if let place = s.place { Text(place).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
+                Text("Zum Schluss geht es in der App **AIS Scoops** weiter. Wann du zwischen Mac und App wechselst, zeigen dir die Hinweise **Hier am Mac**, **In AIS Scoops** und **Im Browser**.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 
             serverCard
@@ -576,6 +679,8 @@ private struct AccountStep: View {
             if m.linked && !relinking {
                 linkedCard
             } else {
+                HandoffBanner(from: .mac, to: .app, title: "Jetzt kommt die App dran",
+                              text: "Nimm dein iPhone, iPad oder einen anderen Mac. Dieses Fenster bleibt offen: Sobald du den Code in AIS Scoops eingegeben hast, geht es hier von selbst weiter.")
                 instructions
                 codeBox
             }
@@ -616,7 +721,7 @@ private struct AccountStep: View {
                 Text("Melde dich mit **Mit Apple anmelden** an.").fixedSize(horizontal: false, vertical: true)
             }
             SetupCard(number: 3) {
-                Text("Tippe auf **Deine Server → Server hinzufügen** (beim ersten Start fragt dich die App selbst danach) und gib diesen **Kopplungscode** ein:")
+                Text("Tippe auf **Deine Server → Server hinzufügen** (beim ersten Start fragt dich die App selbst danach) und gib diesen **Kopplungscode** ein oder scanne den QR-Code mit der Kamera des iPhones:")
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -701,6 +806,8 @@ private struct AccountStep: View {
             }
             Text("In der App findest du ihn unter **Deine Server**. Mitteilungen deiner Scoops kommen ab jetzt auch, wenn die App zu ist.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Label("Zurück hier am Mac: Klick unten auf **Weiter**. Die nächsten Schritte machst du hier.", systemImage: "desktopcomputer")
+                .font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             Button("Mit einem anderen Konto verbinden …") {
                 relinking = true
                 renewed = false
@@ -752,7 +859,7 @@ private struct AccountStep: View {
     }
 }
 
-// MARK: - 7. Fertig
+// MARK: - 8. Fertig
 
 private struct DoneStep: View {
     let controller: ServerController
@@ -775,6 +882,13 @@ private struct DoneStep: View {
                           : String(localized: "Noch kein KI-Zugang"),
                       detail: controller.accessSummary ?? String(localized: "Ohne Abo oder Schlüssel können die Scoops nicht antworten."),
                       fix: controller.hasModelAccess ? nil : .keys)
+                check(ok: controller.modelKey(.composio), optional: true,
+                      title: controller.modelKey(.composio) ? String(localized: "Apps verbinden: bereit")
+                          : String(localized: "Apps verbinden: nicht eingerichtet"),
+                      detail: controller.modelKey(.composio)
+                          ? String(localized: "Gmail, Kalender & Co. meldest du in AIS Scoops unter Einstellungen → Apps verbinden an.")
+                          : String(localized: "Optional. Lässt sich jederzeit nachholen."),
+                      fix: controller.modelKey(.composio) ? nil : .apps)
                 check(ok: controller.thisMacRegistered, optional: true,
                       title: controller.thisMacRegistered ? String(localized: "Dieser Mac ist freigegeben")
                           : String(localized: "Dieser Mac ist nicht freigegeben"),
@@ -794,8 +908,11 @@ private struct DoneStep: View {
 
     private var reachDetail: String {
         let u = m.publicURL
-        if u.hasPrefix("https://") { return u }
-        if !u.isEmpty { return String(localized: "Nur im selben WLAN wie dieser Mac (\(u)).") }
+        if u.hasPrefix("https://") {
+            return controller.reachableEverywhere ? String(localized: "Von überall: \(u)")
+                : String(localized: "Für deine Geräte mit Tailscale: \(u)")
+        }
+        if !u.isEmpty { return String(localized: "Nur im eigenen WLAN (\(u)), unterwegs nicht.") }
         return String(localized: "Nur hier am Mac. Optional, lässt sich jederzeit nachholen.")
     }
 
@@ -846,14 +963,21 @@ private struct DoneStep: View {
             .accessibilityElement(children: .combine)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Nächster Schritt").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
-                    .textCase(.uppercase)
+                HStack {
+                    Text("Nächster Schritt").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        .textCase(.uppercase)
+                    Spacer()
+                    PlaceChip(place: .app)
+                }
                 Text("Erstelle jetzt deinen ersten Scoop in AIS Scoops").font(.title3.weight(.semibold))
                 VStack(alignment: .leading, spacing: 6) {
                     Text("1. Öffne **AIS Scoops** und wähle unter **Deine Server** diesen Mac.")
                     Text("2. Tippe auf **+** (Neuer Scoop).")
                     Text("3. Gib ihm einen Namen und einen Charakter, zum Beispiel „Kiwi, hilft mir beim Kochen“.")
                     Text("4. Schreib ihm deine erste Nachricht.")
+                    if controller.modelKey(.composio) {
+                        Text("5. Unter **Einstellungen → Apps verbinden** meldest du Gmail, Kalender & Co. an.")
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Text("Dein Start-Scoop **Pip** wartet dort auch schon und erklärt dir gern alles.")

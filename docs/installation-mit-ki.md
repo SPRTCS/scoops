@@ -62,7 +62,7 @@ Der Server lauscht auf dem Mac an **Port 8787** (ist der belegt, weicht er selbs
 |---|---|---|
 | `http://<mac-name>.local:8787` oder `http://192.168.…:8787` | Heim-WLAN | nur, wenn iPhone und Server-Mac im selben WLAN sind |
 | `https://<mac-name>.<tailnet>.ts.net:8787` | Tailscale Serve („Für meine Geräte“) | nur auf Geräten, auf denen Tailscale **läuft und mit demselben Konto angemeldet** ist |
-| `https://<mac-name>.<tailnet>.ts.net:10000` | Tailscale Funnel („Öffentlich“) | überall, auch im Mobilfunk, ohne Tailscale auf dem iPhone |
+| `https://<mac-name>.<tailnet>.ts.net:10000` | Tailscale Funnel („Von überall erreichbar“) | überall, auch im Mobilfunk, ohne Tailscale auf dem iPhone |
 
 Daraus folgt:
 
@@ -82,7 +82,8 @@ Frag den Menschen, bevor du anfängst:
 2. **Welches Gerät zum Chatten?** iPhone, iPad oder ein Mac (auch derselbe Server-Mac geht).
 3. **Hat er ein KI-Abo?** Claude Pro oder Max, ChatGPT Plus oder Pro. Wenn nein: Er braucht einen API-Schlüssel und
    muss beim Anbieter Guthaben aufladen (ab etwa 5 bis 10 $).
-4. **Sollen die Scoops Mails, Kalender oder Notion nutzen?** Dann richtet ihr Composio ein (Schritt 6).
+4. **Sollen die Scoops Mails, Kalender oder Notion nutzen?** Dann richtet ihr Composio ein (Schritt 6, im
+   Assistenten **Apps verbinden**).
 5. **Sollen die Scoops auch unterwegs erreichbar sein?** Fast immer ja. Dann richtet ihr Tailscale Funnel ein
    (Schritt 8).
 6. **Dürfen die Scoops am Server-Mac klicken und tippen** (z. B. im Browser nachsehen)? Dann gibt der Mensch dafür
@@ -169,8 +170,8 @@ gehört dem Menschen; die Konten (z. B. sein Gmail) verbindet er danach in der A
    Projektnamen oben oder links im Menü erreichbar). Gesucht ist ein **Projekt-API-Schlüssel**, kein
    „Organization Access Token“. Gibt es noch keinen, **Create API Key** (Name z. B. `Scoops`) und dann kopieren.
 4. In der Server-App eintragen:
-   - Während der Einrichtung im Schritt **KI-Zugang**, Reiter **Mit API-Schlüssel**, Aufklapper **Optional: Gmail,
-     Kalender, Notion & Co. verbinden**.
+   - Während der Einrichtung im eigenen Schritt **Apps verbinden** (nach **KI-Zugang**): **Ja, Apps verbinden** →
+     Karte **Schlüssel hier einfügen**.
    - Oder später, auch bei Abo-Nutzern: Menüleisten-Symbol → **Einstellungen …** → Abschnitt **KI-Schlüssel** →
      Feld **Composio** → einfügen → **Prüfen und speichern**.
 5. Meldet die Prüfung einen Fehler, ist es fast immer der falsche Schlüssel (z. B. der Organisations-Token) oder ein
@@ -206,16 +207,18 @@ dem iPhone nichts installiert werden muss.
    4. Danach zeigt das Tailscale-Menü **Connected** bzw. **Verbunden**.
 2. **Zurück im Assistenten** (Schritt **Von unterwegs erreichbar**): Steht dort „Tailscale ist angemeldet (…)“, weiter.
    Sonst **Erneut prüfen**.
-3. Klick **Öffentlich freigeben (Funnel) …** und im Dialog **Freigeben**.
-4. **Zeigt der Assistent einen Link** mit einer Meldung wie „Funnel ist in deinem Tailnet noch nicht erlaubt“ oder
-   „HTTPS-Zertifikate sind in deinem Tailnet nicht aktiviert“: Link öffnen. Der Mensch bestätigt im Tailscale-Konto
-   (Knopf zum Aktivieren bzw. **Enable**). Danach im Assistenten erneut **Öffentlich freigeben (Funnel) …**. Das kann
-   zweimal nötig sein, einmal für HTTPS und einmal für Funnel.
-5. Geklappt hat es, wenn in den Einstellungen unter **Erreichbarkeit → Adresse** eine Adresse der Form
+3. Klick **Von überall erreichbar machen** (Karte 2, Tailscale Funnel).
+4. **Neues Tailscale-Konto:** Der Assistent öffnet die Seite zum Erlauben selbst im Browser und zeigt die Karte
+   **Einmal im Browser erlauben**. Der Mensch bestätigt dort im Tailscale-Konto (Knopf **Enable**; auf der DNS-Seite
+   **Enable HTTPS**). Der Assistent wartet bis zu 10 Minuten und macht danach von selbst weiter; nichts erneut
+   klicken. Gibt Tailscale anfangs keinen Link aus (direkt nach dem Anlegen des Kontos), versucht der Assistent es
+   von selbst noch zweimal und öffnet sonst die passende Seite der Adminkonsole.
+5. Geklappt hat es, wenn **Erreichbar: von überall** dasteht und in den Einstellungen unter **Erreichbarkeit →
+   Adresse** eine Adresse der Form
    `https://<mac-name>.<tailnet>.ts.net:10000` steht. Die App bekommt sie nach wenigen Sekunden von selbst.
 6. **Test von außen** (wichtig, siehe Abschnitt 5).
 
-Alternative für Technik-Affine: **Für meine Geräte freigeben** (Tailscale Serve). Dann braucht **jedes** Gerät, das
+Alternative für Technik-Affine (unter **Andere Möglichkeiten**): **Nur für meine Geräte freigeben** (Tailscale Serve). Dann braucht **jedes** Gerät, das
 die Scoops nutzt, die Tailscale-App, angemeldet mit demselben Konto und eingeschaltet. Für Laien nicht empfohlen, weil
 die App unterwegs nicht verbindet, sobald Tailscale auf dem iPhone aus ist.
 
@@ -246,7 +249,7 @@ Geh das mit dem Menschen durch und hak es ab:
 2. **Unterwegs geht:** Auf dem iPhone **WLAN ausschalten** (nur Mobilfunk) und, falls installiert, **Tailscale
    ausschalten**. Dann:
    1. In Safari die Funnel-Adresse mit `/api/health` öffnen, z. B. `https://<mac-name>.<tailnet>.ts.net:10000/api/health`.
-      Die Adresse liefert dir **Öffentliche Adresse kopieren** in den Einstellungen der Server-App.
+      Die Adresse liefert dir **Adresse kopieren** in den Einstellungen der Server-App.
       **Richtig** ist eine kurze Zeile wie `{"error":"Nicht angemeldet"}`. Das heißt: Der Server ist von außen
       erreichbar, nur der Browser ist nicht angemeldet. Genau so soll es sein.
    2. Die App öffnen und Pip schreiben. Antwort kommt.
@@ -264,8 +267,8 @@ steht.
 | Steht dort | Bedeutung | Lösung |
 |---|---|---|
 | „nur auf diesem Mac“ | keine Freigabe | Schritt 8 |
-| `http://….local:8787` oder `http://192.168.…:8787` | nur Heim-WLAN | Schritt 8 (Funnel) |
-| `https://….ts.net:8787` | Tailscale Serve, nur mit Tailscale auf dem iPhone | Entweder auf dem iPhone die Tailscale-App installieren, mit demselben Konto anmelden und **einschalten**, oder (für Laien besser) **Erreichbarkeit einrichten …** → **Öffentlich freigeben (Funnel) …**. Danach steht dort `:10000`. |
+| `http://….local:8787` oder `http://192.168.…:8787` | nur im eigenen WLAN | Schritt 8 (Von überall erreichbar machen) |
+| `https://….ts.net:8787` | Tailscale Serve, nur mit Tailscale auf dem iPhone | Entweder auf dem iPhone die Tailscale-App installieren, mit demselben Konto anmelden und **einschalten**, oder (für Laien besser) **Erreichbarkeit einrichten …** → **Von überall erreichbar machen**. Danach steht dort `:10000`. |
 | `https://….ts.net:10000` | Funnel ist eingerichtet | weiter unten |
 
 Ist Funnel eingerichtet, die App unterwegs aber trotzdem ohne Verbindung:
@@ -311,13 +314,14 @@ Ist Funnel eingerichtet, die App unterwegs aber trotzdem ohne Verbindung:
 | Mit meinem KI-Abo / Mit API-Schlüssel | With My AI Subscription / With an API Key |
 | Mit Claude anmelden / Mit ChatGPT anmelden | Sign In with Claude / Sign In with ChatGPT |
 | Prüfen und speichern / Schlüssel holen | Verify and Save / Get Key |
-| Optional: Gmail, Kalender, Notion & Co. verbinden | Optional: Connect Gmail, Calendar, Notion, and More |
+| Apps verbinden / Ja, Apps verbinden / Nein, vielleicht später | Connect Apps / Yes, Connect Apps / No, Maybe Later |
 | KI-Schlüssel | AI Keys |
 | Diesen Mac anschließen | Connect This Mac |
 | Erreichbarkeit / Erreichbarkeit einrichten … | Remote Access / Set Up Remote Access… |
-| Öffentlich freigeben (Funnel) … / Freigeben | Share Publicly (Funnel)… / Share |
-| Für meine Geräte freigeben / Im lokalen Netz freigeben | Share with My Devices / Share on Local Network |
-| Öffentliche Adresse kopieren / Tailscale prüfen | Copy Public Address / Check Tailscale |
+| Von überall erreichbar machen / Einmal im Browser erlauben | Make Reachable from Anywhere / Allow Once in Your Browser |
+| Andere Möglichkeiten: Nur für meine Geräte freigeben / Nur im eigenen WLAN freigeben | Other Options: Share Only with My Devices / Share Only on My Wi-Fi |
+| Adresse kopieren / Tailscale prüfen | Copy Address / Check Tailscale |
+| Hier am Mac / In AIS Scoops / Im Browser (wo ein Schritt passiert) | On This Mac / In AIS Scoops / In Your Browser |
 | Dauerbetrieb | Always On |
 | Mac wach halten, solange der Server läuft / Bildschirm anlassen | Keep Mac awake while the server is running / Keep display on |
 | Auch zugeklappt wach bleiben | Stay awake with the lid closed |

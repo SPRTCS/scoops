@@ -55,7 +55,8 @@ nonisolated enum ProcessRunner {
         timeout: TimeInterval,
         limit: Int = 1_000_000,
         environment: [String: String]? = nil,
-        onLine: (@Sendable (String) -> Void)? = nil
+        onLine: (@Sendable (String) -> Void)? = nil,
+        extender: TimeoutExtender? = nil
     ) async -> Output {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -100,14 +101,55 @@ nonisolated enum ProcessRunner {
                 return
             }
             let pid = process.processIdentifier
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                guard process.isRunning else { return }
-                flag.set()
-                process.terminate()
-                DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
-                    if process.isRunning { kill(pid, SIGKILL) }
+            // Mit `extender` lässt sich die Frist während des Laufs verlängern oder vorzeitig beenden (dann wird alle
+            // 2 Sekunden nachgesehen).
+            @Sendable func watch(after: TimeInterval) {
+                DispatchQueue.global().asyncAfter(deadline: .now() + after) {
+                    guard process.isRunning else { return }
+                    if let extender, let left = extender.remaining, left > 0 {
+                        watch(after: min(left, 2))
+                        return
+                    }
+                    flag.set()
+                    process.terminate()
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+                        if process.isRunning { kill(pid, SIGKILL) }
+                    }
                 }
             }
+            watch(after: extender == nil ? timeout : min(timeout, 2))
+        }
+    }
+
+    /// Frist eines laufenden Prozesses nachträglich verlängern (`extend`) oder ihn beenden (`cancel`).
+    final class TimeoutExtender: @unchecked Sendable {
+        private let lock = NSLock()
+        private let start = Date()
+        private let timeout: TimeInterval
+        private var until: Date?
+        private var cancelled = false
+        private(set) var extended = false
+
+        init(timeout: TimeInterval) { self.timeout = timeout }
+
+        /// Verbleibende Zeit (nil oder ≤ 0: beenden)
+        var remaining: TimeInterval? {
+            lock.lock(); defer { lock.unlock() }
+            if cancelled { return nil }
+            return (until ?? start.addingTimeInterval(timeout)).timeIntervalSinceNow
+        }
+
+        /// Frist auf jetzt + `seconds` setzen (nur verlängern, nie verkürzen)
+        func extend(by seconds: TimeInterval) {
+            lock.lock(); defer { lock.unlock() }
+            let target = Date().addingTimeInterval(seconds)
+            let current = until ?? start.addingTimeInterval(timeout)
+            if target > current { until = target }
+            extended = true
+        }
+
+        func cancel() {
+            lock.lock(); cancelled = true; lock.unlock()
         }
     }
 

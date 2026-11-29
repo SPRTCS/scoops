@@ -110,7 +110,7 @@ Zeilenumbruch einer Fußzeile (siehe unten) und die gewollte Layout-Korrektur de
 - Nicht gerendert (nur im echten Betrieb sichtbar): SwiftUI-`.alert`s (Funnel, Ruhezustand, alte Installation), Sparkles
   Dialoge, die Berechtigungsdialoge von macOS (deren Text kommt aus `InfoPlist.xcstrings`), `NSOpenPanel`, das
   Menüleisten-Symbol samt Bedienungshilfen-Text, VoiceOver-Ausgaben.
-- Die Fortschrittszeile unten in der Seitenleiste des Assistenten („Schritt 1 von 7 · etwa 10 Minuten insgesamt“) bricht
+- Die Fortschrittszeile unten in der Seitenleiste des Assistenten („Schritt 1 von 8 · etwa 10 Minuten insgesamt“) bricht
   im Rendering an anderer Stelle um als vorher (gleicher Text; der übersetzte Text trägt jetzt eine Sprache, das
   ändert den Umbruch).
 - Die Anleitungen nennen Menüpfade in AIS Scoops („Your Servers → Add Server“, „Settings → Computers → Add Computer“,

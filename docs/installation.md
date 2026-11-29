@@ -15,7 +15,8 @@ musst nichts programmieren. Rechne mit etwa 10 Minuten.
 - Die App **AIS Scoops aus dem App Store** auf iPhone, iPad oder Mac.
 - Ein **KI-Abo** (Claude Pro oder Max, ChatGPT Plus oder Pro) **oder** einen **API-Schlüssel** von Anthropic oder
   OpenAI. Wie du einen Schlüssel bekommst, steht unten.
-- Optional: **Tailscale** (kostenlos), wenn du deine Scoops auch unterwegs nutzen möchtest.
+- Optional: ein kostenloses **Composio**-Konto, wenn deine Scoops Gmail, Kalender, Notion & Co. nutzen sollen.
+- Optional: ein kostenloses **Tailscale**-Konto, wenn deine Scoops auch unterwegs antworten sollen.
 
 ## 1. Server installieren
 
@@ -28,6 +29,9 @@ musst nichts programmieren. Rechne mit etwa 10 Minuten.
 ## 2. Der Assistent
 
 Links im Fenster siehst du alle Schritte und wie weit du bist. Erledigte Schritte haben einen grünen Haken.
+Jede Anleitungskarte zeigt rechts oben, **wo** du gerade etwas tust: **Hier am Mac**, **In AIS Scoops** (iPhone, iPad
+oder ein anderer Mac) oder **Im Browser**. Musst du in die App wechseln, sagt dir ein farbiger Hinweis „Jetzt kommt die
+App dran“; das Fenster am Mac bleibt dabei offen und geht von selbst weiter.
 Mit **Zurück** oder einem Klick auf einen früheren Schritt gehst du jederzeit zurück. Schließt du das Fenster
 oder startet der Mac neu, geht es beim nächsten Öffnen an derselben Stelle weiter (Menüleiste ›
 **Einrichtung fortsetzen …**).
@@ -36,7 +40,8 @@ oder startet der Mac neu, geht es beim nächsten Öffnen an derselben Stelle wei
 2. **Mit der App verbinden** (nötig) – der Assistent zeigt groß einen **Kopplungscode** wie `K7QX-29PL`.
    - Öffne **AIS Scoops** auf iPhone, iPad oder Mac und melde dich mit **Mit Apple anmelden** an.
    - Tippe auf **Deine Server → Server hinzufügen** (beim ersten Start fragt dich die App selbst danach) und gib den
-     Code ein. **Kopieren** legt ihn in die Zwischenablage, falls die App auf demselben Mac läuft.
+     Code ein oder scanne den QR-Code daneben mit der Kamera des iPhones. **Kopieren** legt den Code in die
+     Zwischenablage, falls die App auf demselben Mac läuft.
    - Ein Code gilt 10 Minuten. Läuft er ab, zeigt der Assistent von selbst einen neuen.
    - Sobald du ihn eingegeben hast, steht im Assistenten **„Verbunden!“** mit deinem Namen. Darunter trägst du ein,
      wie dich deine Scoops nennen sollen.
@@ -46,20 +51,26 @@ oder startet der Mac neu, geht es beim nächsten Öffnen an derselben Stelle wei
    - **Mit API-Schlüssel:** Schlüssel einfügen und **Prüfen und speichern** klicken. „Wo bekomme ich den
      Schlüssel?“ erklärt die Schritte beim Anbieter. Schlüssel liegen nur im Schlüsselbund deines Macs.
    - Steht der Zugang, erscheint **„KI-Zugang steht“**, und es geht weiter.
-4. **Diesen Mac freigeben** (optional) – damit Scoops auf deinem Mac klicken und tippen können (z. B. im Browser).
+4. **Apps verbinden** (optional) – der Assistent fragt, ob deine Scoops Gmail, Kalender, Notion & Co. nutzen sollen.
+   Bei **Ja, Apps verbinden**: Composio im Browser öffnen und ein kostenloses Konto anlegen (z. B. mit Google oder
+   GitHub), dort im Projekt **Settings → API Keys → Create API Key**, den Schlüssel kopieren und im Assistenten
+   einfügen. Die einzelnen Konten (dein Gmail usw.) verbindest du am Ende in AIS Scoops unter **Einstellungen → Apps
+   verbinden**. Bei **Nein, vielleicht später** geht es einfach weiter; nachholen kannst du es in den Einstellungen
+   unter **KI-Schlüssel**.
+5. **Diesen Mac freigeben** (optional) – damit Scoops auf deinem Mac klicken und tippen können (z. B. im Browser).
    Klick bei **Bildschirmaufnahme** und **Bedienungshilfen** auf **Erlauben …** und schalte in den
    Systemeinstellungen **AIS Scoops Server** ein. Kommst du zurück, erkennt der Assistent die Freigabe von selbst.
    Danach **Diesen Mac anschließen**. Wichtig: Was auf dem Mac angemeldet ist, können die Scoops sehen. Arbeitest du
    selbst gerade am Mac, drück oben in der Menüleiste auf **Pausieren**. Ohne diesen Schritt chatten die Scoops nur.
-5. **Von unterwegs erreichbar** (optional) – siehe Abschnitt 4 unten. Kannst du mit **Überspringen** später
+6. **Von unterwegs erreichbar** (optional) – siehe Abschnitt 4 unten. Kannst du mit **Überspringen** später
    nachholen.
-6. **Dauerbetrieb** (empfohlen) – lass **Mac wach halten** eingeschaltet. Wenn die Scoops auch am Bildschirm
+7. **Dauerbetrieb** (empfohlen) – lass **Mac wach halten** eingeschaltet. Wenn die Scoops auch am Bildschirm
    arbeiten sollen, während du weg bist, schalte **Bildschirm anlassen** ein. Auf einem MacBook gibt es zusätzlich
    **Auch zugeklappt wach bleiben**: Normalerweise schläft ein MacBook beim Zuklappen ein, auch am Strom. Mit dieser
    Option bleibt es am Netzteil zugeklappt wach, ohne Strom schläft es wie gewohnt (zugeklappt sofort). macOS fragt
    dafür einmal nach deinem Passwort, ausschalten kannst du es jederzeit in den Einstellungen unter **Dauerbetrieb**.
-7. **Fertig** – der Assistent prüft, ob alles steht: Server läuft, mit AIS Scoops verbunden, KI-Zugang ok, dieser
-   Mac freigegeben, von unterwegs erreichbar. Fehlt etwas, bringt dich **Beheben** bzw. **Einrichten** direkt zum
+8. **Fertig** – der Assistent prüft, ob alles steht: Server läuft, mit AIS Scoops verbunden, KI-Zugang ok, Apps
+   verbinden, dieser Mac freigegeben, von unterwegs erreichbar. Fehlt etwas, bringt dich **Beheben** bzw. **Einrichten** direkt zum
    passenden Schritt. Danach heißt es: **Erstelle jetzt deinen ersten Scoop in AIS Scoops** (Abschnitt 3). Hast du
    schon einen angelegt, gratuliert dir der Assistent.
 
@@ -77,14 +88,20 @@ Einstellungen unter **Allgemein**. Ein Server, der schon eingerichtet ist, öffn
 
 ## 4. Von unterwegs erreichbar (optional)
 
-Ohne diesen Schritt funktioniert die App nur, wenn du direkt am Mac bist. Für unterwegs:
+Ohne diesen Schritt funktioniert die App nur, wenn du direkt am Mac bist. Dafür nutzt AIS Scoops **Tailscale**
+(kostenlos). Du richtest es nur am Server-Mac ein, auf dem iPhone brauchst du nichts extra.
 
-- **Mit Tailscale (empfohlen, kostenlos):** Lade Tailscale auf Mac und iPhone
-  (https://tailscale.com/download), melde dich auf beiden mit demselben Konto an. Der Assistent erkennt Tailscale,
-  sobald du zurückkommst. Dann im Assistenten bzw. in den Einstellungen unter **Erreichbarkeit** auf
-  **Für meine Geräte freigeben** klicken.
-  „Öffentlich freigeben“ geht auch ohne Tailscale auf dem iPhone, muss aber in deinem Tailscale-Konto erlaubt sein.
-- **Nur im WLAN zu Hause:** **Im lokalen Netz freigeben** – dann klappt es, wenn iPhone und Mac im selben WLAN sind.
+1. **Tailscale an diesem Mac einrichten:** Tailscale laden (https://tailscale.com/download/mac), öffnen, die
+   VPN-Abfrage von macOS mit **Erlauben** bestätigen und anmelden. Ein Konto legst du dabei an, z. B. mit Google oder
+   Apple. Kommst du zurück, erkennt der Assistent Tailscale von selbst.
+2. **Von überall erreichbar machen** klicken. Bei einem neuen Tailscale-Konto öffnet der Assistent dabei selbst die
+   passende Seite im Browser: dort einmal erlauben (**Enable**). Der Assistent wartet so lange und macht danach von
+   selbst weiter. Fertig ist es, wenn **Erreichbar: von überall** dasteht.
+
+Unter **Andere Möglichkeiten**:
+
+- **Nur meine Geräte:** nur für Geräte, auf denen du ebenfalls Tailscale angemeldet hast (also auch auf dem iPhone).
+- **Nur im eigenen WLAN:** ohne Tailscale; klappt nur, wenn iPhone und Mac im selben WLAN sind, unterwegs nicht.
 
 ## Gut zu wissen
 
@@ -109,7 +126,8 @@ Ohne diesen Schritt funktioniert die App nur, wenn du direkt am Mac bist. Für u
 - **Anthropic (Claude):** https://console.anthropic.com → anmelden → **Billing**: Guthaben aufladen (z. B. 10 $) →
   **API Keys** → **Create Key** → Schlüssel kopieren (beginnt mit `sk-ant-`).
 - **OpenAI (optional):** https://platform.openai.com → **API keys** → **Create new secret key**.
-- **Composio (optional, für Gmail, Kalender, Notion):** https://platform.composio.dev → **API Keys**.
+- **Composio (optional, für Gmail, Kalender, Notion):** https://platform.composio.dev → Projekt → **Settings →
+  API Keys** → **Create API Key** (im Assistenten Schritt **Apps verbinden**).
   Konten verbindest du danach in AIS Scoops unter **Einstellungen → Apps verbinden**.
 
 ## Wenn etwas nicht klappt
@@ -125,12 +143,12 @@ Ohne diesen Schritt funktioniert die App nur, wenn du direkt am Mac bist. Für u
   Internet? Unterwegs: Ist die Erreichbarkeit (Abschnitt 4) eingerichtet?
 - **Scoops können nicht klicken:** Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen bzw.
   Bildschirmaufnahme → **AIS Scoops Server** einschalten, dann die App einmal beenden und neu öffnen.
-- **App lädt endlos / „Server nur im Heim-WLAN erreichbar“:** Unter **Erreichbarkeit** steht eine Adresse wie
-  `http://…local:8787`. Die geht nur im selben WLAN. Für unterwegs: **Erreichbarkeit einrichten …** → Tailscale →
-  **Öffentlich freigeben (Funnel)**. Danach steht dort `https://<dein-mac>.<tailnet>.ts.net:10000`, und die App bekommt
-  die Adresse nach wenigen Sekunden. Meldet Tailscale „Funnel ist nicht erlaubt“ oder „HTTPS-Zertifikate nicht
-  aktiviert“, zeigt der Assistent einen Link: öffnen, im Tailscale-Konto erlauben, dann erneut klicken.
-  **Öffentliche Adresse kopieren** legt die Adresse in die Zwischenablage (z. B. zum Prüfen im Browser).
+- **App lädt endlos / „Server nur im eigenen WLAN erreichbar“:** Unter **Erreichbarkeit** steht eine Adresse wie
+  `http://…local:8787`. Die geht nur im selben WLAN. Für unterwegs: **Erreichbarkeit einrichten …** → **Von überall
+  erreichbar machen**. Danach steht dort `https://<dein-mac>.<tailnet>.ts.net:10000`, und die App bekommt die Adresse
+  nach wenigen Sekunden. Ist das Tailscale-Konto neu, öffnet der Assistent die Seite zum Erlauben selbst im Browser
+  und macht nach der Bestätigung von allein weiter. **Adresse kopieren** legt die Adresse in die Zwischenablage
+  (z. B. zum Prüfen im Browser).
 
 ## Fehlerbehebung: Rechner getrennt
 

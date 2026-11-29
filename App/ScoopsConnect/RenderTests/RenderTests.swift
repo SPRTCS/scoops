@@ -55,6 +55,8 @@ struct RenderTests {
             Item(number: "06", name: "assistent-ki-zugang-abo-angemeldet",
                  render: setup(.keys, Fixture(claudeAbo: true, openaiLoggedInNoAbo: true, openaiMode: "abo"))),
             Item(number: "07", name: "assistent-ki-zugang-schluessel", render: setup(.keys, Fixture(keys: ["anthropic"]))),
+            Item(number: "07a", name: "assistent-apps-frage", render: setup(.apps, Fixture(claudeAbo: true))),
+            Item(number: "07b", name: "assistent-apps-anleitung", render: setup(.apps, Fixture(keys: ["composio"], claudeAbo: true))),
             Item(number: "08", name: "assistent-dieser-mac", render: setup(.mac, Fixture(claudeAbo: true, accessibility: false, fullDisk: false))),
             Item(number: "09", name: "assistent-dieser-mac-angeschlossen", render: setup(.mac, Fixture(claudeAbo: true, thisMac: true))),
             Item(number: "10", name: "assistent-unterwegs", render: setup(.reach, Fixture(claudeAbo: true, thisMac: true))),
@@ -225,5 +227,49 @@ struct ErrorGallery: View {
         out += [URLError(.cannotConnectToHost), URLError(.timedOut), URLError(.cannotFindHost), URLError(.notConnectedToInternet)]
             .map { AppModel.describe($0, server: server) }
         return out
+    }
+}
+
+/// „Von überall erreichbar“ mit einem neuen Tailscale-Konto: Meldungen ohne Link, Fähigkeiten, verlängerte Wartezeit.
+@Suite("Tailscale-Freigabe")
+struct TailscaleShareTests {
+    @Test("Meldungen ohne Link führen trotzdem zur passenden Seite")
+    func explainWithoutLink() {
+        let https = Tailscale.explain("Funnel not available; HTTPS must be enabled. See https://tailscale.com/s/https.",
+                                      status: 1, timedOut: false, publicly: true)
+        #expect(https.needsEnabling && !https.linkFromTailscale && https.link == Tailscale.adminDNS)
+        let attr = Tailscale.explain(#"Funnel not available; "funnel" node attribute not set. See https://tailscale.com/s/no-funnel."#,
+                                     status: 1, timedOut: false, publicly: true)
+        #expect(attr.needsEnabling && !attr.linkFromTailscale && attr.link == Tailscale.adminACLs)
+        let link = Tailscale.explain("Funnel is not enabled on your tailnet.\nTo enable, visit:\n\n   https://login.tailscale.com/f/funnel?node=nABC\n",
+                                     status: 1, timedOut: true, publicly: true)
+        #expect(link.needsEnabling && link.linkFromTailscale && link.link?.absoluteString == "https://login.tailscale.com/f/funnel?node=nABC")
+        #expect(!Tailscale.explain("", status: 1, timedOut: false, publicly: true).needsEnabling)
+    }
+
+    @Test("Fähigkeiten aus tailscale status")
+    func capabilities() throws {
+        let both = try #require(JSONValue.decode(#"{"Capabilities":["https"],"CapMap":{"funnel":null,"https":null}}"#))
+        let info = Tailscale.Info(cli: "", running: true, dnsName: "x", capabilities: Tailscale.capabilities(both))
+        #expect(info.allows(publicly: true) == true)
+        let onlyHTTPS = Tailscale.Info(cli: "", running: true, capabilities: ["https"])
+        #expect(onlyHTTPS.allows(publicly: true) == false && onlyHTTPS.allows(publicly: false) == true)
+        #expect(Tailscale.capabilities(JSONValue.decode(#"{"DNSName":"x"}"#)) == nil)
+    }
+
+    @Test("Wartezeit lässt sich während des Laufs verlängern und abbrechen")
+    func extender() async {
+        let ext = ProcessRunner.TimeoutExtender(timeout: 1)
+        let r = await ProcessRunner.run("/bin/sh", ["-c", "echo https://login.tailscale.com/f/funnel?node=n1; sleep 2; echo fertig"],
+                                        timeout: 1, onLine: { line in
+                                            if Tailscale.loginLink(in: line) != nil { ext.extend(by: 10) }
+                                        }, extender: ext)
+        #expect(!r.timedOut && r.status == 0 && r.stdout.contains("fertig"))
+
+        let stop = ProcessRunner.TimeoutExtender(timeout: 30)
+        Task { try? await Task.sleep(for: .milliseconds(300)); stop.cancel() }
+        let start = Date()
+        let c = await ProcessRunner.run("/bin/sh", ["-c", "sleep 20"], timeout: 30, extender: stop)
+        #expect(c.timedOut && Date().timeIntervalSince(start) < 6)
     }
 }
