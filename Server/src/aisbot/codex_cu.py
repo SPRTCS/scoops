@@ -47,9 +47,10 @@ BLOCK_FOR = {"rechte": 60 * 60, "fehlt": 10 * 60, "fehler": 10 * 60}
 def hint(kind: str, detail: str = "") -> str:
     """Hinweis für den Nutzer (Einstellungen, Karte im Chat) in der aktuellen Sprache."""
     if kind == "fehlt":
-        return tx("Codex Computer Use ist auf dem Server-Mac nicht installiert. Einrichten: in der ChatGPT- bzw. Codex-App "
-                  "am Server-Mac Computer Use einmal einschalten (installiert „Codex Computer Use“ unter "
-                  "~/.codex/computer-use) und die Rechte für Bedienungshilfen und Bildschirmaufnahme erteilen.")
+        return tx("Codex Computer Use fehlt auf dem Server-Mac. Bis dahin bedienen ChatGPT-Scoops den Bildschirm über den "
+                  "Scoops-Bildschirm (langsamer). Einrichten: Am Server-Mac die ChatGPT-App (oder die Codex-App) laden, mit "
+                  "demselben ChatGPT-Konto anmelden und dort Computer Use einmal einschalten (installiert „Codex Computer "
+                  "Use“ unter ~/.codex/computer-use). Danach die Rechte für Bedienungshilfen und Bildschirmaufnahme erteilen.")
     if kind == "rechte":
         return tx("Codex Computer Use fehlen macOS-Rechte. Am Server-Mac in Systemeinstellungen › Datenschutz & Sicherheit › "
                   "Bedienungshilfen und › Bildschirm- & Systemaudioaufnahme „Codex Computer Use“ erlauben (bzw. dem "
@@ -129,6 +130,15 @@ def blocked() -> dict | None:
         if float(_block.get("until") or 0) > time.time():
             return dict(_block)
     return None
+
+
+def missing_kind() -> str | None:
+    """Warum Computer Use von Codex gerade nicht geht: "fehlt" (App nicht installiert), Art der Sperre ("rechte", …)
+    oder None (nutzbar). Für den Hinweis im Chat (bots.codex_cu_plan)."""
+    if client_path() is None:
+        return "fehlt"
+    b = blocked()
+    return str(b.get("kind") or "") or None if b else None
 
 
 def block(kind: str, detail: str) -> dict:

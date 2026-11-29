@@ -1264,6 +1264,8 @@ class BotService:
         except Exception as e:  # noqa: BLE001
             print("Computer Use von Codex:", e, flush=True)
             use, reason = False, None
+        if not use and reason:
+            self._cu_setup_notice(chat_id, actor_id)
         return {"use": use, "reason": reason, "user": self.user_name,
                 "ask_app": lambda app, msg, cancel=None: self.cu_app_approval(chat_id, actor_id, app, msg, cancel, task_id),
                 "on_unavailable": lambda kind, hint: self.cu_unavailable(chat_id, actor_id, kind, hint)}
@@ -1310,6 +1312,26 @@ class BotService:
                 meta.update(state="declined", expired=why)
                 self.publish("message.updated", self.db.update_message(a["message_id"], meta=meta))
             self._emit_chat(a["chat_id"] or a["bot_id"])
+
+    CU_SETUP_EVERY = 24 * 3600
+
+    def _cu_setup_notice(self, chat_id: str, actor_id: str) -> None:
+        """Codex Computer Use fehlt am Server-Mac (oder hat keine Rechte): Die Scoops arbeiten dann still über den
+        Scoops-Bildschirm, und niemand merkt, dass etwas einzurichten ist. Darum ein Hinweis mit der Einrichtung im
+        Chat, höchstens einmal am Tag (übersteht Neustarts)."""
+        from . import codex_cu
+        try:
+            kind = codex_cu.missing_kind()
+            if not kind or time.time() < float(self.db.setting("codex_cu_setup_notice_until") or 0):
+                return
+            self.db.set_setting("codex_cu_setup_notice_until", str(time.time() + self.CU_SETUP_EVERY))
+            b = codex_cu.blocked() or {}
+            self._cu_notice = time.time() + 3600  # nicht gleich danach noch die Stunden-Meldung aus dem Lauf
+            self._add(chat_id, "event", codex_cu.hint(kind, str(b.get("detail") or "")),
+                      {"icon": "exclamationmark.triangle", "silent": True, "codex_cu": kind,
+                       **({"author_id": actor_id} if is_group(chat_id) else {})})
+        except Exception as e:  # noqa: BLE001
+            print("Hinweis Computer Use von Codex:", e, flush=True)
 
     def cu_unavailable(self, chat_id: str, actor_id: str, kind: str, hint: str) -> None:
         """Computer Use von Codex fehlt oder hat keine Rechte: Hinweis im Chat (höchstens einmal pro Stunde)."""

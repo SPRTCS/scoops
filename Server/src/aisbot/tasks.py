@@ -1746,11 +1746,11 @@ Regeln:
             return ("Bediene den Bildschirm selbst mit den Werkzeugen von computer-use (get_app_state, click, type_text …). "
                     "bildschirm_aufgabe nur, wenn computer-use mit einem Fehler scheitert.")
         if gate is not None:
-            gate.release()  # Rückfall: die Claude-Teilaufgabe belegt den Rechner selbst (gleicher holder)
+            gate.release()  # Rückfall: die Teilaufgabe belegt den Rechner selbst (gleicher holder)
             gate.detach()
         reason = run.__dict__.pop("_cu_reason", None)
         if reason:
-            run.progress.line(tx("Bildschirm über Claude statt Codex Computer Use ({reason})", reason=reason))
+            run.progress.line(tx("Bildschirm über Scoops statt Codex Computer Use ({reason})", reason=reason))
         hub = self.svc.hub_for(t["bot_id"])
         run.used_computer = True
         run.progress.update(uses_computer=True)
@@ -1763,6 +1763,8 @@ Regeln:
                          "holen, ins Benutzername-Feld klicken und login_ausfuellen aufrufen (feld „beides“, nur den im Auftrag "
                          "genannten Eintrag):\n" + "\n".join(f"- {e['id']}: {e['title']} ({e['domain']})" for e in entries))
         from . import abos
+        if self._screen_provider(t) == "openai":
+            return self._screen_openai(run, sys_text, str(i.get("auftrag") or ""), hub, helper_tools)
         if abos.route("claude") == "abo" and getattr(self.svc, "claude_abo", None):
             # Claude-Abo (docs/abos.md): Bildschirm über Claude Code mit dem MCP-Werkzeug „bildschirm“
             try:
@@ -1786,6 +1788,54 @@ Regeln:
             extra_tools=helper_tools)
         sub_usage = {m: u for m, u in sub.usage.by_model.items()}
         _add_usage(run.usage, sub_usage)
+        return sub.final_text or f"(keine Antwort, Status {sub.stop_reason})"
+
+    @staticmethod
+    def _screen_provider(t: dict) -> str:
+        """Wer den Bildschirm-Helfer stellt: der Anbieter der Aufgabe, wenn er auf diesem Server läuft (Abo oder
+        API-Schlüssel), sonst der andere. Läuft keiner, der Anbieter der Aufgabe (sein Fehler sagt dann, was fehlt).
+        So nimmt eine Codex-Aufgabe mit nur ChatGPT-Abo nie Claude für den Bildschirm."""
+        from .config import provider_routes
+        own = "openai" if t.get("engine") == "openai" else "anthropic"
+        other = "anthropic" if own == "openai" else "openai"
+        try:
+            routes = provider_routes()
+        except Exception:  # noqa: BLE001
+            return own
+        for prov in (own, other):
+            r = routes.get(prov) or {}
+            if r.get("abo") or r.get("api"):
+                return prov
+        return own
+
+    def _screen_openai(self, run: Run, sys_text: str, auftrag: str, hub, helper_tools: list) -> str:
+        """Bildschirm-Helfer über OpenAI: mit ChatGPT-Abo ein Codex-Lauf mit dem Scoops-Werkzeug „bildschirm“
+        (wie der Codex-Chat), sonst die eigene Schleife über den API-Schlüssel."""
+        from . import abos
+        from . import models_catalog as catalog
+        from .engine_openai import is_openai
+        t = run.task
+        model = t["model"] if is_openai(t.get("model") or "") else catalog.current().default("openai")
+        msgs = [{"role": "user", "content": auftrag}]
+        if abos.route("openai", model) == "abo" and getattr(self.svc, "codex_abo", None):
+            try:
+                sub = self.svc.codex_abo.run(
+                    system=sys_text, messages=msgs, model=model, effort="medium", holder=t["bot_id"],
+                    on_line=run.progress.line, on_thought=run.progress.thought, cancel=run.cancel,
+                    hub=hub, allow_web=False, extra_tools=helper_tools)
+                for m, u in sub.usage.by_model.items():
+                    self.db.add_usage(t["bot_id"], m, u)
+                return sub.final_text or f"(keine Antwort, Status {sub.stop_reason})"
+            except abos.SubscriptionUnavailable as e:
+                if not abos.fallback_allowed("openai"):
+                    raise TaskError(tx("{product}-Abo: {reason}", product="ChatGPT", reason=e.reason)) from e
+                run.progress.line(tx("Abo-Limit erreicht – Bildschirm über den API-Schlüssel"))
+        sub = self.svc.openai_engine.run(
+            system=sys_text, messages=msgs, model=model, escalation_model=None, effort="medium",
+            budget=min(1.0, max(0.1, t["budget_usd"] - (t.get("cost_usd") or 0))), holder=t["bot_id"],
+            on_line=run.progress.line, on_thought=run.progress.thought, cancel=run.cancel, hub=hub,
+            allow_web=False, extra_tools=helper_tools)
+        _add_usage(run.usage, {m: u for m, u in sub.usage.by_model.items()})
         return sub.final_text or f"(keine Antwort, Status {sub.stop_reason})"
 
     # -- MCP-Endpunkt (/mcp/task) -------------------------------------------------------------------------------------
@@ -2178,7 +2228,7 @@ Regeln:
                                   "Freigabe und wartest.")
             if gate is not None:
                 from .codex_cu import PROMPT, open_thread
-                dev += "\n\n" + PROMPT.format(user=self.svc.user_name, fallback="bildschirm_aufgabe (Claude-Helfer)")
+                dev += "\n\n" + PROMPT.format(user=self.svc.user_name, fallback="bildschirm_aufgabe (Bildschirm-Helfer)")
                 thread = open_thread(codex, t.get("session_id"), model=t["model"], sandbox=cx_sandbox,
                                      developer_instructions=dev, cwd=wd)
                 if not t.get("session_id"):
