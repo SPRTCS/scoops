@@ -258,12 +258,22 @@
         }
       }
     },
-    "1. Lade Tailscale für Mac und iPhone.\n2. Melde dich auf beiden mit demselben Konto an.\n3. Komm hierher zurück, der Assistent erkennt Tailscale von selbst." : {
+    "1. Falls gefragt, bei Tailscale anmelden." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Download Tailscale for Mac and iPhone.\n2. Sign in on both with the same account.\n3. Come back here. The setup assistant detects Tailscale automatically."
+            "value" : "1. Sign in to Tailscale if asked."
+          }
+        }
+      }
+    },
+    "1. Lade Tailscale für den Mac und installiere es." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Download Tailscale for Mac and install it."
           }
         }
       }
@@ -298,6 +308,16 @@
         }
       }
     },
+    "2. Auf den Knopf zum Erlauben klicken (**Enable**)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Click the button to allow it (**Enable**)."
+          }
+        }
+      }
+    },
     "2. Diesen Mac anschließen" : {
       "localizations" : {
         "en" : {
@@ -318,6 +338,16 @@
         }
       }
     },
+    "2. Prüfen, ob unter **nodeAttrs** für dein Konto „funnel“ eingetragen ist, und speichern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Check that “funnel” is listed for your account under **nodeAttrs**, then save."
+          }
+        }
+      }
+    },
     "2. Tippe auf **+** (Neuer Scoop)." : {
       "localizations" : {
         "en" : {
@@ -328,12 +358,32 @@
         }
       }
     },
+    "2. Unten bei **HTTPS Certificates** auf **Enable HTTPS** klicken." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Under **HTTPS Certificates**, click **Enable HTTPS**."
+          }
+        }
+      }
+    },
     "2. Wie sollen die Scoops diesen Mac nutzen?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "2. How Should Scoops Use This Mac?"
+          }
+        }
+      }
+    },
+    "2. Öffne Tailscale. macOS fragt, ob Tailscale eine VPN-Verbindung hinzufügen darf: **Erlauben**." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Open Tailscale. When macOS asks whether Tailscale may add a VPN configuration, click **Allow**."
           }
         }
       }
@@ -368,6 +418,16 @@
         }
       }
     },
+    "3. Melde dich an. Hast du noch kein Konto, legst du es dabei an, zum Beispiel mit Google oder Apple." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Sign in. If you don’t have an account yet, you create one right there, for example with Google or Apple."
+          }
+        }
+      }
+    },
     "3. Virtuelle Maschine einrichten" : {
       "localizations" : {
         "en" : {
@@ -378,12 +438,42 @@
         }
       }
     },
+    "3. Zurück zu diesem Fenster. Es geht von selbst weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Come back to this window. Setup continues on its own."
+          }
+        }
+      }
+    },
+    "4. Komm hierher zurück, der Assistent erkennt Tailscale von selbst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4. Come back here. Setup detects Tailscale on its own."
+          }
+        }
+      }
+    },
     "4. Schreib ihm deine erste Nachricht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "4. Send it your first message."
+          }
+        }
+      }
+    },
+    "5. Unter **Einstellungen → Apps verbinden** meldest du Gmail, Kalender & Co. an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5. Under **Settings → Connect Apps**, sign in to Gmail, Calendar, and more."
           }
         }
       }
@@ -609,6 +699,16 @@
         }
       }
     },
+    "Adresse kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Address"
+          }
+        }
+      }
+    },
     "Aktiv (eigener Push-Schlüssel)" : {
       "comment" : "Mitteilungen",
       "localizations" : {
@@ -691,22 +791,22 @@
         }
       }
     },
-    "Am einfachsten geht das mit **Tailscale** (kostenlos). Du kannst diesen Schritt auch überspringen und später in den Einstellungen nachholen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The easiest way is **Tailscale** (free). You can also skip this step and set it up later in Settings."
-          }
-        }
-      }
-    },
     "An" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "On"
+          }
+        }
+      }
+    },
+    "Andere Möglichkeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Options"
           }
         }
       }
@@ -798,6 +898,47 @@
         }
       }
     },
+    "Apps verbinden" : {
+      "comment" : "Schritt des Einrichtungsassistenten (Seitenleiste)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Apps"
+          }
+        }
+      }
+    },
+    "Apps verbinden einrichten …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up Connected Apps…"
+          }
+        }
+      }
+    },
+    "Apps verbinden: bereit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected apps: ready"
+          }
+        }
+      }
+    },
+    "Apps verbinden: nicht eingerichtet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected apps: not set up"
+          }
+        }
+      }
+    },
     "Arbeitsordner" : {
       "localizations" : {
         "en" : {
@@ -828,6 +969,16 @@
         }
       }
     },
+    "Auf Wunsch lesen deine Scoops E-Mails, tragen Termine ein oder legen Notizen an. Dafür nutzt AIS Scoops den Dienst Composio." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you like, your Scoops can read email, add events or create notes. AIS Scoops uses the Composio service for this."
+          }
+        }
+      }
+    },
     "Auf console.anthropic.com anmelden oder ein Konto anlegen." : {
       "localizations" : {
         "en" : {
@@ -844,16 +995,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "An **older AIS Bot installation** is still set up on this Mac (background service “%@”). Each time you log in, it starts its own server, which can block port 8787."
-          }
-        }
-      }
-    },
-    "Auf platform.composio.dev anmelden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in at platform.composio.dev."
           }
         }
       }
@@ -967,6 +1108,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fix: %@"
+          }
+        }
+      }
+    },
+    "Bei einem neuen Tailscale-Konto muss das einmal erlaubt werden. Bestätige es im Browser bei Tailscale, danach geht es hier von selbst weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new Tailscale account has to allow this once. Confirm it in your browser at Tailscale, and setup continues here on its own."
           }
         }
       }
@@ -1111,12 +1262,32 @@
         }
       }
     },
+    "Composio im Browser öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Composio in Browser"
+          }
+        }
+      }
+    },
     "Computer-Server der VM bereit (%@)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "VM computer server ready (%@)"
+          }
+        }
+      }
+    },
+    "Dafür nutzt AIS Scoops **Tailscale**, einen kostenlosen Dienst für sichere Verbindungen. Du richtest ihn nur hier am Mac ein, auf dem iPhone brauchst du nichts extra." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIS Scoops uses **Tailscale** for this, a free service for secure connections. You only set it up here on this Mac; your iPhone needs nothing extra."
           }
         }
       }
@@ -1181,6 +1352,16 @@
         }
       }
     },
+    "Damit deine Scoops auch antworten, wenn du unterwegs bist. Ohne diesen Schritt klappt es nur, solange iPhone und Mac im selben WLAN sind oder du direkt am Mac sitzt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So your Scoops answer when you’re out and about too. Without this step, they only work while your iPhone and Mac are on the same Wi-Fi or you’re sitting at this Mac."
+          }
+        }
+      }
+    },
     "Damit deine Scoops immer können" : {
       "localizations" : {
         "en" : {
@@ -1197,6 +1378,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Scoops can then use this Mac as a computer. You’ll see its name in AIS Scoops."
+          }
+        }
+      }
+    },
+    "Dann erreichen dich deine Scoops auch unterwegs, etwa im Mobilfunknetz. Die Adresse liegt im Internet, nutzen kann den Server aber nur, wer mit deinem AIS-Scoops-Konto angemeldet ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then your Scoops reach you on the go too, for example over mobile data. The address is on the internet, but only someone signed in with your AIS Scoops account can use the server."
           }
         }
       }
@@ -1262,6 +1453,16 @@
         }
       }
     },
+    "Dauert etwa 3 Minuten. Composio ist für den Anfang kostenlos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes about 3 minutes. Composio is free to start."
+          }
+        }
+      }
+    },
     "Deaktivieren" : {
       "localizations" : {
         "en" : {
@@ -1288,6 +1489,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your starter Scoop **Pip** is already waiting there and is happy to explain everything."
+          }
+        }
+      }
+    },
+    "Dein Tailscale-Konto ist neu, deshalb muss die Freigabe einmal erlaubt werden. Die Seite dafür ist im Browser offen:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Tailscale account is new, so sharing has to be allowed once. The page for it is open in your browser:"
           }
         }
       }
@@ -1548,12 +1759,12 @@
         }
       }
     },
-    "Diese Adresse funktioniert nur, wenn das iPhone im selben WLAN ist. Für unterwegs: „Erreichbarkeit einrichten …“ → Tailscale." : {
+    "Diese Adresse funktioniert nur im eigenen WLAN. Damit deine Scoops auch unterwegs antworten: „Erreichbarkeit einrichten …“ → „Von überall erreichbar machen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This address only works when your iPhone is on the same Wi-Fi network. Away from home: “Set Up Remote Access…” → Tailscale."
+            "value" : "This address only works on your own Wi-Fi. To have your Scoops answer on the go too: “Set Up Remote Access…” → “Make Reachable from Anywhere”."
           }
         }
       }
@@ -1770,6 +1981,16 @@
         }
       }
     },
+    "Einmal im Browser erlauben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Once in Your Browser"
+          }
+        }
+      }
+    },
     "Einrichten" : {
       "localizations" : {
         "en" : {
@@ -1931,6 +2152,26 @@
         }
       }
     },
+    "Erledigt: Deine Scoops sind von überall erreichbar. AIS Scoops auf dem iPhone bekommt die Adresse von selbst, dort musst du nichts tun." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: Your Scoops are reachable from anywhere. AIS Scoops on your iPhone gets the address on its own; you don’t need to do anything there."
+          }
+        }
+      }
+    },
+    "Erledigt: Tailscale ist angemeldet (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: Tailscale is signed in (%@)."
+          }
+        }
+      }
+    },
     "Erneut prüfen" : {
       "localizations" : {
         "en" : {
@@ -1957,6 +2198,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "Erreichbar nur für Geräte, auf denen du ebenfalls Tailscale angemeldet hast. Dafür brauchst du Tailscale auch auf dem iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reachable only from devices where you’re also signed in to Tailscale. This needs Tailscale on your iPhone too."
+          }
+        }
+      }
+    },
+    "Erreichbar: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reachable: %@"
           }
         }
       }
@@ -2072,22 +2333,12 @@
         }
       }
     },
-    "Freigabe zurücknehmen (nur dieser Mac)" : {
+    "Freigabe zurücknehmen (dann nur noch hier am Mac)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Sharing (This Mac Only)"
-          }
-        }
-      }
-    },
-    "Freigeben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share"
+            "value" : "Stop Sharing (Then Only on This Mac)"
           }
         }
       }
@@ -2144,16 +2395,6 @@
         }
       }
     },
-    "Funnel ist in deinem Tailnet noch nicht erlaubt. Öffne den Link, erlaube Funnel für diesen Mac und klicke danach erneut auf „Öffentlich freigeben“." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funnel isn’t allowed in your tailnet yet. Open the link, allow Funnel for this Mac, then click “Share Publicly” again."
-          }
-        }
-      }
-    },
     "Für Claude-Modelle. Der Schlüssel beginnt mit „sk-ant-“." : {
       "localizations" : {
         "en" : {
@@ -2184,6 +2425,16 @@
         }
       }
     },
+    "Für deine Geräte mit Tailscale: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your devices with Tailscale: %@"
+          }
+        }
+      }
+    },
     "Für einen Mac, an dem du selbst arbeitest. Die Scoops arbeiten abgeschirmt in einer virtuellen Maschine (Lume) und sehen deinen Bildschirm nicht." : {
       "localizations" : {
         "en" : {
@@ -2204,22 +2455,32 @@
         }
       }
     },
-    "Für meine Geräte freigeben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share with My Devices"
-          }
-        }
-      }
-    },
     "GPT-Modelle, Sprechmodus und Diktat. platform.openai.com → API keys." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GPT models, voice mode, and dictation. platform.openai.com → API keys."
+          }
+        }
+      }
+    },
+    "Geht jederzeit in den Einstellungen unter **KI-Schlüssel**." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can do this anytime in Settings under **AI Keys**."
+          }
+        }
+      }
+    },
+    "Geht, sobald Schritt 1 erledigt ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once step 1 is done."
           }
         }
       }
@@ -2240,6 +2501,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verified and saved in the keychain."
+          }
+        }
+      }
+    },
+    "Geschafft: Deine Geräte mit Tailscale erreichen den Server jetzt unter %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: Your devices with Tailscale now reach the server at %@."
+          }
+        }
+      }
+    },
+    "Geschafft: Deine Scoops sind jetzt von überall erreichbar (%@). AIS Scoops auf dem iPhone übernimmt die Adresse in wenigen Sekunden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: Your Scoops are now reachable from anywhere (%@). AIS Scoops on your iPhone picks up the address within a few seconds."
           }
         }
       }
@@ -2284,6 +2565,26 @@
         }
       }
     },
+    "Gmail, Kalender & Co. meldest du in AIS Scoops unter Einstellungen → Apps verbinden an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Gmail, Calendar, and more in AIS Scoops under Settings → Connect Apps."
+          }
+        }
+      }
+    },
+    "Gmail, Kalender, Notion & Co. verbinden?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Gmail, Calendar, Notion, and More?"
+          }
+        }
+      }
+    },
     "Gültig noch %lld:%@ Min." : {
       "comment" : "Restzeit des Kopplungscodes, Minuten:Sekunden",
       "localizations" : {
@@ -2297,16 +2598,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expires in %1$lld:%2$@"
-          }
-        }
-      }
-    },
-    "HTTPS-Zertifikate sind in deinem Tailnet nicht aktiviert. Öffne den Link (oder Tailscale-Adminkonsole → DNS → HTTPS-Zertifikate aktivieren) und versuche es dann erneut." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS certificates aren’t enabled in your tailnet. Open the link (or Tailscale admin console → DNS → Enable HTTPS certificates), then try again."
           }
         }
       }
@@ -2331,12 +2622,12 @@
         }
       }
     },
-    "Heim-WLAN" : {
+    "Hier am Mac" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Home Wi-Fi"
+            "value" : "On This Mac"
           }
         }
       }
@@ -2371,22 +2662,22 @@
         }
       }
     },
+    "Im Browser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Your Browser"
+          }
+        }
+      }
+    },
     "Im Finder zeigen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show in Finder"
-          }
-        }
-      }
-    },
-    "Im Moment nur auf diesem Mac." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only on this Mac for now."
           }
         }
       }
@@ -2411,22 +2702,22 @@
         }
       }
     },
-    "Im lokalen Netz freigeben" : {
+    "Im eigenen WLAN" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share on Local Network"
+            "value" : "On Your Wi-Fi"
           }
         }
       }
     },
-    "In Tailscale öffnen: %@" : {
+    "In AIS Scoops" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open in Tailscale: %@"
+            "value" : "In AIS Scoops"
           }
         }
       }
@@ -2491,12 +2782,32 @@
         }
       }
     },
+    "Ja, Apps verbinden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, Connect Apps"
+          }
+        }
+      }
+    },
     "Jeder Scoop hat hier einen eigenen Ordner. Dateien, die er speichert, und Ergebnisse seiner Aufgaben landen dort zusätzlich zur Bibliothek (Unterordner „Dateien“ und „Aufgaben“)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each Scoop has its own folder here. Files it saves and its task results also go there, in addition to the library (subfolders “Dateien” and “Aufgaben”)."
+          }
+        }
+      }
+    },
+    "Jetzt kommt die App dran" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now Over to the App"
           }
         }
       }
@@ -2583,6 +2894,16 @@
         }
       }
     },
+    "Kein Problem. Klick auf **Weiter**. Deine Scoops chatten, erinnern und arbeiten trotzdem." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No problem. Click **Continue**. Your Scoops still chat, remind you and get work done."
+          }
+        }
+      }
+    },
     "Keine Antwort vom Server seit 60 s" : {
       "localizations" : {
         "en" : {
@@ -2650,12 +2971,12 @@
         }
       }
     },
-    "Konten verbindest du danach in AIS Scoops unter Einstellungen → Apps verbinden." : {
+    "Konten verbinden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Then connect your accounts in AIS Scoops under Settings → Connect Apps."
+            "value" : "Connect Accounts"
           }
         }
       }
@@ -2750,6 +3071,16 @@
         }
       }
     },
+    "Kostenloses Composio-Konto anlegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a Free Composio Account"
+          }
+        }
+      }
+    },
     "Lade **AIS Scoops aus dem App Store** auf dein iPhone, iPad oder deinen Mac und öffne die App." : {
       "localizations" : {
         "en" : {
@@ -2796,12 +3127,12 @@
         }
       }
     },
-    "Lokal" : {
+    "Liegt nur im Schlüsselbund dieses Macs, nicht in der Cloud und nicht bei AIS." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Local"
+            "value" : "Stored only in this Mac’s keychain, not in the cloud and not with AIS."
           }
         }
       }
@@ -3117,6 +3448,16 @@
         }
       }
     },
+    "Nein, vielleicht später" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, Maybe Later"
+          }
+        }
+      }
+    },
     "Neu anmelden" : {
       "localizations" : {
         "en" : {
@@ -3203,6 +3544,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not connected"
+          }
+        }
+      }
+    },
+    "Nimm dein iPhone, iPad oder einen anderen Mac. Dieses Fenster bleibt offen: Sobald du den Code in AIS Scoops eingegeben hast, geht es hier von selbst weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grab your iPhone, iPad or another Mac. Keep this window open: as soon as you’ve entered the code in AIS Scoops, setup continues here on its own."
           }
         }
       }
@@ -3357,6 +3708,26 @@
         }
       }
     },
+    "Nur deine Geräte (Tailscale)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Your Devices (Tailscale)"
+          }
+        }
+      }
+    },
+    "Nur für meine Geräte freigeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Only with My Devices"
+          }
+        }
+      }
+    },
     "Nur hier am Mac. Optional, lässt sich jederzeit nachholen." : {
       "localizations" : {
         "en" : {
@@ -3367,22 +3738,42 @@
         }
       }
     },
-    "Nur im WLAN zu Hause" : {
+    "Nur im eigenen WLAN" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Home Wi-Fi Only"
+            "value" : "Only on Your Wi-Fi"
           }
         }
       }
     },
-    "Nur im selben WLAN wie dieser Mac (%@)." : {
+    "Nur im eigenen WLAN (%@), unterwegs nicht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only on the same Wi-Fi network as this Mac (%@)."
+            "value" : "Only on your own Wi-Fi (%@), not on the go."
+          }
+        }
+      }
+    },
+    "Nur im eigenen WLAN freigeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Only on My Wi-Fi"
+          }
+        }
+      }
+    },
+    "Nur meine Geräte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only My Devices"
           }
         }
       }
@@ -3463,12 +3854,12 @@
         }
       }
     },
-    "Ohne Tailscale: Die App erreicht den Server nur, wenn iPhone und Mac im selben WLAN sind." : {
+    "Ohne Tailscale. Die App erreicht den Server nur, wenn iPhone und Mac im selben WLAN sind, unterwegs nicht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without Tailscale, the app can reach the server only when your iPhone and Mac are on the same Wi-Fi network."
+            "value" : "Without Tailscale. The app reaches the server only while your iPhone and Mac are on the same Wi-Fi, not on the go."
           }
         }
       }
@@ -3479,16 +3870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without a connection, the app can’t find this server."
-          }
-        }
-      }
-    },
-    "Ohne diesen Schritt erreicht AIS Scoops den Server nur, wenn du direkt an diesem Mac bist." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without this step, AIS Scoops can reach the server only when you’re right at this Mac."
           }
         }
       }
@@ -3523,22 +3904,32 @@
         }
       }
     },
-    "Optional: **Tailscale**, wenn du deine Scoops auch unterwegs nutzen möchtest" : {
+    "Optional. Lässt sich jederzeit nachholen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optional: **Tailscale**, if you want to use your Scoops on the go"
+            "value" : "Optional. You can do this anytime."
           }
         }
       }
     },
-    "Optional: Gmail, Kalender, Notion & Co. verbinden" : {
+    "Optional: ein kostenloses **Composio**-Konto, wenn deine Scoops Gmail, Kalender & Co. nutzen sollen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optional: Connect Gmail, Calendar, Notion, and More"
+            "value" : "Optional: a free **Composio** account if your Scoops should use Gmail, Calendar, and more"
+          }
+        }
+      }
+    },
+    "Optional: ein kostenloses **Tailscale**-Konto, wenn deine Scoops auch unterwegs antworten sollen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: a free **Tailscale** account if your Scoops should answer on the go too"
           }
         }
       }
@@ -3793,26 +4184,6 @@
         }
       }
     },
-    "Richte Funnel auf Port %@ ein …" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setting up Funnel on port %@…"
-          }
-        }
-      }
-    },
-    "Richte Tailscale Serve auf Port %@ ein …" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setting up Tailscale Serve on port %@…"
-          }
-        }
-      }
-    },
     "Ruhezustand ausschalten?" : {
       "localizations" : {
         "en" : {
@@ -3853,6 +4224,16 @@
         }
       }
     },
+    "Schlüssel erstellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a Key"
+          }
+        }
+      }
+    },
     "Schlüssel erstellen unter console.anthropic.com → API Keys." : {
       "localizations" : {
         "en" : {
@@ -3889,6 +4270,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get key for %@"
+          }
+        }
+      }
+    },
+    "Schlüssel hier einfügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the Key Here"
           }
         }
       }
@@ -4071,6 +4462,26 @@
         }
       }
     },
+    "Seite bei Tailscale öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Page at Tailscale"
+          }
+        }
+      }
+    },
+    "Seite erneut öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Page Again"
+          }
+        }
+      }
+    },
     "Serve %@ → Port %@ (vorher %@)" : {
       "localizations" : {
         "de" : {
@@ -4173,16 +4584,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server starting…"
-          }
-        }
-      }
-    },
-    "Server öffentlich freigeben?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share Server Publicly?"
           }
         }
       }
@@ -4358,16 +4759,6 @@
         }
       }
     },
-    "Tailnet (Tailscale Serve)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailnet (Tailscale Serve)"
-          }
-        }
-      }
-    },
     "Tailscale" : {
       "localizations" : {
         "en" : {
@@ -4378,22 +4769,12 @@
         }
       }
     },
-    "Tailscale (empfohlen)" : {
+    "Tailscale an diesem Mac einrichten" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale (Recommended)"
-          }
-        }
-      }
-    },
-    "Tailscale Funnel macht den Server unter einer https-Adresse im Internet erreichbar. Nutzen kann ihn nur, wer mit deinem Konto angemeldet ist. Funnel muss in deinem Tailscale-Konto erlaubt sein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale Funnel makes the server reachable on the internet at an https address. Only people signed in with your account can use it. Funnel must be allowed in your Tailscale account."
+            "value" : "Set Up Tailscale on This Mac"
           }
         }
       }
@@ -4450,22 +4831,12 @@
         }
       }
     },
-    "Tailscale ist angemeldet (%@)." : {
+    "Tailscale ist installiert, aber noch nicht angemeldet. Öffne Tailscale oben in der Menüleiste und melde dich an, zum Beispiel mit deinem Google- oder Apple-Konto. Kommst du zurück, prüft der Assistent von selbst." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale is signed in (%@)."
-          }
-        }
-      }
-    },
-    "Tailscale ist installiert, aber nicht angemeldet. Öffne Tailscale und melde dich an. Kommst du zurück, prüft der Assistent von selbst." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale is installed but not signed in. Open Tailscale and sign in. When you come back, the setup assistant checks again automatically."
+            "value" : "Tailscale is installed but not signed in yet. Open Tailscale in the menu bar and sign in, for example with your Google or Apple account. When you come back, setup checks again on its own."
           }
         }
       }
@@ -4500,16 +4871,6 @@
         }
       }
     },
-    "Tailscale meldet: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale reports: %@"
-          }
-        }
-      }
-    },
     "Tailscale prüfen" : {
       "localizations" : {
         "en" : {
@@ -4530,6 +4891,16 @@
         }
       }
     },
+    "Tailscale öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Tailscale"
+          }
+        }
+      }
+    },
     "Tailscale-Fehler %@" : {
       "localizations" : {
         "en" : {
@@ -4540,12 +4911,12 @@
         }
       }
     },
-    "Tippe auf **Deine Server → Server hinzufügen** (beim ersten Start fragt dich die App selbst danach) und gib diesen **Kopplungscode** ein:" : {
+    "Tippe auf **Deine Server → Server hinzufügen** (beim ersten Start fragt dich die App selbst danach) und gib diesen **Kopplungscode** ein oder scanne den QR-Code mit der Kamera des iPhones:" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap **Your Servers → Add Server** (the app asks for this on first launch) and enter this **pairing code**:"
+            "value" : "Tap **Your Servers → Add Server** (the app asks you itself on first launch) and enter this **pairing code**, or scan the QR code with your iPhone’s camera:"
           }
         }
       }
@@ -4646,16 +5017,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Under **API Keys**, click **Create Key**, copy the key, and paste it here."
-          }
-        }
-      }
-    },
-    "Unter **API Keys** einen Schlüssel erstellen und hier einfügen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Under **API Keys**, create a key and paste it here."
           }
         }
       }
@@ -4974,6 +5335,36 @@
         }
       }
     },
+    "Von überall (Tailscale)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Anywhere (Tailscale)"
+          }
+        }
+      }
+    },
+    "Von überall erreichbar machen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Reachable from Anywhere"
+          }
+        }
+      }
+    },
+    "Von überall: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From anywhere: %@"
+          }
+        }
+      }
+    },
     "Vorname" : {
       "localizations" : {
         "en" : {
@@ -5010,6 +5401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting for the server…"
+          }
+        }
+      }
+    },
+    "Warte auf die Bestätigung bei Tailscale …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for confirmation at Tailscale…"
           }
         }
       }
@@ -5094,6 +5495,16 @@
         }
       }
     },
+    "Wenn die Einrichtung hier fertig ist: In AIS Scoops unter **Einstellungen → Apps verbinden** meldest du dich bei Gmail, Kalender, Notion & Co. an. Du entscheidest dort für jede App selbst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once setup here is finished: in AIS Scoops under **Settings → Connect Apps**, sign in to Gmail, Calendar, Notion, and more. You decide for each app there."
+          }
+        }
+      }
+    },
     "Wie sollen dich deine Scoops nennen?" : {
       "localizations" : {
         "en" : {
@@ -5121,6 +5532,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Welcome to AIS Scoops Server"
+          }
+        }
+      }
+    },
+    "Wird eingerichtet, das dauert bis zu einer halben Minute …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting up, this takes up to half a minute…"
           }
         }
       }
@@ -5248,12 +5669,42 @@
         }
       }
     },
+    "Zum Beispiel: „Lies meine neuen Mails und sag mir, was wichtig ist“ oder „Trag den Zahnarzt am Dienstag um 10 Uhr ein“. Möchtest du das?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example: “Read my new email and tell me what’s important” or “Add the dentist on Tuesday at 10 a.m.” Would you like that?"
+          }
+        }
+      }
+    },
+    "Zum Schluss geht es in der App **AIS Scoops** weiter. Wann du zwischen Mac und App wechselst, zeigen dir die Hinweise **Hier am Mac**, **In AIS Scoops** und **Im Browser**." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the end, you continue in the **AIS Scoops** app. The labels **On This Mac**, **In AIS Scoops** and **In Your Browser** show you when to switch between the Mac and the app."
+          }
+        }
+      }
+    },
     "Zurück" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Back"
+          }
+        }
+      }
+    },
+    "Zurück hier am Mac: Klick unten auf **Weiter**. Die nächsten Schritte machst du hier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back on this Mac: click **Continue** below. You do the next steps here."
           }
         }
       }
@@ -5285,6 +5736,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "current step"
+          }
+        }
+      }
+    },
+    "am Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on the Mac"
+          }
+        }
+      }
+    },
+    "am Mac und in der App" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on the Mac and in the app"
+          }
+        }
+      }
+    },
+    "am Mac, Anmeldung im Browser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on the Mac, sign-in in your browser"
+          }
+        }
+      }
+    },
+    "am Mac, einmal im Browser bestätigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on the Mac, confirm once in your browser"
           }
         }
       }
@@ -5361,6 +5852,16 @@
         }
       }
     },
+    "im Browser und am Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in your browser and on the Mac"
+          }
+        }
+      }
+    },
     "keine Freigabe aktiv" : {
       "localizations" : {
         "en" : {
@@ -5433,7 +5934,17 @@
         }
       }
     },
-    "nur auf diesem Mac" : {
+    "nur deine Geräte mit Tailscale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "only your devices with Tailscale"
+          }
+        }
+      }
+    },
+    "nur hier am Mac" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5443,12 +5954,12 @@
         }
       }
     },
-    "nur im Heim-WLAN" : {
+    "nur im eigenen WLAN" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "home Wi-Fi only"
+            "value" : "only on your own Wi-Fi"
           }
         }
       }
@@ -5482,6 +5993,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "connected"
+          }
+        }
+      }
+    },
+    "von überall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from anywhere"
           }
         }
       }
@@ -5542,22 +6063,12 @@
         }
       }
     },
-    "Öffentlich freigeben (Funnel) …" : {
+    "Öffne Composio und registriere dich, am schnellsten mit deinem Google- oder GitHub-Konto. Hast du schon ein Konto, meldest du dich einfach an." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share Publicly (Funnel)…"
-          }
-        }
-      }
-    },
-    "Öffentliche Adresse kopieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy Public Address"
+            "value" : "Open Composio and sign up; it’s quickest with your Google or GitHub account. If you already have an account, just sign in."
           }
         }
       }
@@ -5568,6 +6079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In AIS Scoops, open **Settings → Computers → Add Computer** and enter the code it shows here. It’s valid for 10 minutes."
+          }
+        }
+      }
+    },
+    "Öffne in Composio dein Projekt und dann **Settings → API Keys**. Klick auf **Create API Key** und kopiere den Schlüssel." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Composio, open your project, then **Settings → API Keys**. Click **Create API Key** and copy the key."
           }
         }
       }
@@ -5602,22 +6123,12 @@
         }
       }
     },
-    "öffentlich" : {
+    "über Tailscale" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "public"
-          }
-        }
-      }
-    },
-    "öffentlich (Tailscale Funnel)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "public (Tailscale Funnel)"
+            "value" : "via Tailscale"
           }
         }
       }
@@ -5653,32 +6164,12 @@
         }
       }
     },
-    "„Für meine Geräte“: Das iPhone braucht ebenfalls Tailscale. „Öffentlich“: geht ohne Tailscale auf dem iPhone; der Server ist dann im Internet erreichbar, aber nur mit Anmeldung nutzbar." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Share with My Devices”: Your iPhone needs Tailscale too. “Share Publicly”: No Tailscale needed on your iPhone. The server is then reachable on the internet, but only usable after signing in."
-          }
-        }
-      }
-    },
     "✓ Deaktiviert. Die Datei heißt jetzt „%@.plist.deaktiviert“; Daten unter ~/.local/share/ais-bot bleiben erhalten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "✓ Turned off. The file is now named “%@.plist.deaktiviert”; data in ~/.local/share/ais-bot is kept."
-          }
-        }
-      }
-    },
-    "✓ Erreichbar unter %@. AIS Scoops bekommt die Adresse in wenigen Sekunden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✓ Reachable at %@. AIS Scoops will get the address in a few seconds."
           }
         }
       }
@@ -5693,12 +6184,12 @@
         }
       }
     },
-    "✓ Gespeichert. Der Server startet kurz neu; die öffentliche Adresse %@ bleibt bestehen." : {
+    "✓ Gespeichert. Der Server startet kurz neu; die Adresse für unterwegs %@ bleibt bestehen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "✓ Saved. The server will briefly restart; the public address %@ stays the same."
+            "value" : "✓ Saved. The server restarts briefly; the on-the-go address %@ stays in place."
           }
         }
       }

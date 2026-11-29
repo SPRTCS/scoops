@@ -308,15 +308,24 @@ final class ServerController {
         manager.restart()
     }
 
-    /// Adresse, die AIS Scoops auf dem iPhone bekommt.
+    /// Adresse, die AIS Scoops auf dem iPhone bekommt, in einfachen Worten („von überall“, „nur im eigenen WLAN“ …).
     var reachabilityKind: String {
         let u = manager.publicURL
-        if u.isEmpty { return String(localized: "nur auf diesem Mac") }
+        if u.isEmpty { return String(localized: "nur hier am Mac") }
         if let e = activeShare, u.hasPrefix(e.url) {
-            return e.funnel ? String(localized: "öffentlich (Tailscale Funnel)") : String(localized: "Tailnet (Tailscale Serve)")
+            return e.funnel ? String(localized: "von überall") : String(localized: "nur deine Geräte mit Tailscale")
         }
-        if u.hasPrefix("https://") { return u.contains(".ts.net") ? "Tailscale" : String(localized: "öffentlich") }
-        return String(localized: "nur im Heim-WLAN")
+        if u.hasPrefix("https://") { return reachableEverywhere ? String(localized: "von überall") : String(localized: "über Tailscale") }
+        return String(localized: "nur im eigenen WLAN")
+    }
+
+    /// Von überall erreichbar (Tailscale Funnel oder eine andere öffentliche https-Adresse), nicht nur im Tailnet.
+    /// Serve speichert dieselbe Adresse auch als `tailnet_url`, Funnel nicht.
+    var reachableEverywhere: Bool {
+        let u = manager.publicURL
+        guard u.hasPrefix("https://") else { return false }
+        if let e = activeShare, u.hasPrefix(e.url) { return e.funnel }
+        return u != manager.tailnetURL
     }
 
     // MARK: Anzeige

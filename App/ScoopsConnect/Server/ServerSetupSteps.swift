@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Schritte 3 bis 6 des Einrichtungsassistenten (ServerSetupView.swift). KeysStep, KeyRow, ReachStep und AwakeStep
+// Schritte 3 bis 7 des Einrichtungsassistenten (ServerSetupView.swift). KeysStep, KeyRow, ReachStep und AwakeStep
 // nutzen auch die Einstellungen.
 
 /// Kommt der Nutzer aus den Systemeinstellungen (oder Tailscale, Terminal …) zurück, prüft der Assistent sofort neu.
@@ -82,12 +82,6 @@ struct AccessStep: View {
                    guide: ["Auf platform.openai.com anmelden.",
                            "Unter **Billing** Guthaben aufladen.",
                            "Unter **API keys** auf **Create new secret key** klicken und den Schlüssel hier einfügen."])
-            HelpDisclosure(title: "Optional: Gmail, Kalender, Notion & Co. verbinden") {
-                KeyRow(controller: controller, kind: .composio, badge: "Optional",
-                       help: "Konten verbindest du danach in AIS Scoops unter Einstellungen → Apps verbinden.",
-                       link: "https://platform.composio.dev",
-                       guide: ["Auf platform.composio.dev anmelden.", "Unter **API Keys** einen Schlüssel erstellen und hier einfügen."])
-            }
             Text("Schlüssel liegen nur im **Schlüsselbund dieses Macs**, nicht in der Cloud und nicht bei AIS. Für Sprechmodus und Diktat braucht es einen Schlüssel auch mit Abo, Bilder entstehen nur über das ChatGPT-Abo.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -260,7 +254,87 @@ struct KeyRow: View {
     }
 }
 
-// MARK: - 4. Diesen Mac freigeben
+// MARK: - 4. Apps verbinden (Composio)
+
+/// Fragt, ob die Scoops Gmail, Kalender, Notion & Co. nutzen sollen. Falls ja: Composio-Konto anlegen, Schlüssel
+/// erstellen und hier einfügen; die einzelnen Konten verbindet man danach in AIS Scoops.
+struct AppsStep: View {
+    let controller: ServerController
+    @State private var wants: Bool?
+
+    static let composioURL = URL(string: "https://platform.composio.dev")!
+
+    init(controller: ServerController) {
+        self.controller = controller
+        _wants = State(initialValue: controller.modelKey(.composio) ? true : nil)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Zum Beispiel: „Lies meine neuen Mails und sag mir, was wichtig ist“ oder „Trag den Zahnarzt am Dienstag um 10 Uhr ein“. Möchtest du das?")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                choice(true, symbol: "checkmark.circle", title: "Ja, Apps verbinden",
+                       text: "Dauert etwa 3 Minuten. Composio ist für den Anfang kostenlos.")
+                choice(false, symbol: "clock", title: "Nein, vielleicht später",
+                       text: "Geht jederzeit in den Einstellungen unter **KI-Schlüssel**.")
+            }
+            if wants == true { guide }
+            if wants == false {
+                InfoBox(style: .info, text: "Kein Problem. Klick auf **Weiter**. Deine Scoops chatten, erinnern und arbeiten trotzdem.")
+            }
+        }
+    }
+
+    private func choice(_ value: Bool, symbol: String, title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
+        let selected = wants == value
+        return Button { wants = value } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: selected ? "\(symbol).fill" : symbol).font(.title2)
+                    .foregroundStyle(selected ? Color.accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline)
+                    Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor.opacity(0.5) : .clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var guide: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SetupCard(number: 1, title: "Kostenloses Composio-Konto anlegen", place: .browser) {
+                Text("Öffne Composio und registriere dich, am schnellsten mit deinem Google- oder GitHub-Konto. Hast du schon ein Konto, meldest du dich einfach an.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                Button("Composio im Browser öffnen") { NSWorkspace.shared.open(Self.composioURL) }
+            }
+            SetupCard(number: 2, title: "Schlüssel erstellen", place: .browser) {
+                Text("Öffne in Composio dein Projekt und dann **Settings → API Keys**. Klick auf **Create API Key** und kopiere den Schlüssel.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            SetupCard(number: 3, title: "Schlüssel hier einfügen", place: .mac) {
+                KeyRow(controller: controller, kind: .composio,
+                       help: "Liegt nur im Schlüsselbund dieses Macs, nicht in der Cloud und nicht bei AIS.",
+                       link: Self.composioURL.absoluteString)
+            }
+            SetupCard(number: 4, title: "Konten verbinden", place: .app) {
+                Text("Wenn die Einrichtung hier fertig ist: In AIS Scoops unter **Einstellungen → Apps verbinden** meldest du dich bei Gmail, Kalender, Notion & Co. an. Du entscheidest dort für jede App selbst.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: - 5. Diesen Mac freigeben
 
 struct ThisMacStep: View {
     let controller: ServerController
@@ -320,8 +394,14 @@ struct ThisMacStep: View {
     }
 }
 
-// MARK: - 5. Von unterwegs erreichbar
+// MARK: - 6. Von unterwegs erreichbar
 
+/// Begriffe für Laien: „Von überall erreichbar“ (Tailscale Funnel, auf dem iPhone nichts extra), „Nur meine Geräte“
+/// (Tailscale Serve, Tailscale auch auf dem iPhone), „Nur im eigenen WLAN“ (Adresse <Name>.local).
+///
+/// Neues Tailscale-Konto: Die Freigabe muss einmal im Browser erlaubt werden. Der Klick auf „Von überall erreichbar
+/// machen“ öffnet die Seite dafür selbst (Link von Tailscale, sonst die passende Seite der Adminkonsole) und macht
+/// weiter, sobald Tailscale die Freigabe erlaubt.
 struct ReachStep: View {
     let controller: ServerController
     @State private var tailscale: Tailscale.Info?
@@ -337,89 +417,166 @@ struct ReachStep: View {
         #endif
     }
     @State private var busy = false
+    @State private var progress: String?
     @State private var message: String?
     @State private var messageOK = false
     @State private var messageLink: URL?
-    @State private var confirmFunnel = false
+    /// Im Browser geöffnete Seite, auf deren Bestätigung der Assistent gerade wartet
+    @State private var waitingLink: URL?
+    @State private var extender: ProcessRunner.TimeoutExtender?
+    @State private var cancelled = false
 
     private var m: ServerManager { controller.manager }
     private var reachable: Bool { m.publicURL.hasPrefix("https://") }
+    private var tailscaleReady: Bool { tailscale?.running == true && tailscale?.dnsName != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: reachable ? "checkmark.circle.fill" : (m.publicURL.isEmpty ? "circle.dashed" : "wifi"))
-                    .font(.title2)
-                    .foregroundStyle(reachable ? Color.green : .secondary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(reachable ? "Von unterwegs erreichbar: Ja" : "Von unterwegs erreichbar: Nein").font(.headline)
-                    Text(m.publicURL.isEmpty ? String(localized: "Im Moment nur auf diesem Mac.") : "\(controller.reachabilityKind): \(m.publicURL)")
-                        .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Text("Am einfachsten geht das mit **Tailscale** (kostenlos). Du kannst diesen Schritt auch überspringen und später in den Einstellungen nachholen.")
-                .fixedSize(horizontal: false, vertical: true)
+            statusRow
             if controller.test {
                 InfoBox(style: .info, text: "**Testmodus:** Tailscale- und Netzwerkänderungen sind deaktiviert.")
             }
-            SetupCard(symbol: "point.3.connected.trianglepath.dotted", title: "Tailscale (empfohlen)") {
-                if !checked {
-                    ProgressView().controlSize(.small)
-                } else if let ts = tailscale, ts.running, ts.dnsName != nil {
-                    Label("Tailscale ist angemeldet (\(ts.dnsName ?? "")).", systemImage: "checkmark.circle.fill")
-                        .font(.callout).foregroundStyle(.green)
-                    HStack {
-                        Button("Für meine Geräte freigeben") { Task { await share(publicly: false) } }
-                        Button("Öffentlich freigeben (Funnel) …") { confirmFunnel = true }
-                    }
-                    .disabled(busy || controller.test)
-                    Text("„Für meine Geräte“: Das iPhone braucht ebenfalls Tailscale. „Öffentlich“: geht ohne Tailscale auf dem iPhone; der Server ist dann im Internet erreichbar, aber nur mit Anmeldung nutzbar.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else if Tailscale.isInstalled {
-                    Text("Tailscale ist installiert, aber nicht angemeldet. Öffne Tailscale und melde dich an. Kommst du zurück, prüft der Assistent von selbst.")
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    if let diag = tailscale?.diagnostic {
-                        Text(diag).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Button("Erneut prüfen") { Task { checked = false; await detect() } }
-                } else {
-                    Text("1. Lade Tailscale für Mac und iPhone.\n2. Melde dich auf beiden mit demselben Konto an.\n3. Komm hierher zurück, der Assistent erkennt Tailscale von selbst.")
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Link("Tailscale laden", destination: URL(string: "https://tailscale.com/download/mac")!)
-                        Button("Erneut prüfen") { Task { await detect() } }
-                    }
-                }
-            }
-            SetupCard(symbol: "wifi", title: "Nur im WLAN zu Hause") {
-                Text("Ohne Tailscale: Die App erreicht den Server nur, wenn iPhone und Mac im selben WLAN sind.").font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Im lokalen Netz freigeben") { Task { await run { try await controller.useLocalNetwork() } } }
-                    .disabled(busy || controller.test)
-            }
-            if !m.publicURL.isEmpty {
-                Button("Freigabe zurücknehmen (nur dieser Mac)") { Task { await run { try await controller.useOnlyThisMac() } } }
-                    .buttonStyle(.link)
-                    .disabled(busy || controller.test)
-            }
+            Text("Dafür nutzt AIS Scoops **Tailscale**, einen kostenlosen Dienst für sichere Verbindungen. Du richtest ihn nur hier am Mac ein, auf dem iPhone brauchst du nichts extra.")
+                .fixedSize(horizontal: false, vertical: true)
+            SetupCard(number: 1, title: "Tailscale an diesem Mac einrichten", place: .mac) { tailscaleContent }
+            SetupCard(number: 2, title: "Von überall erreichbar machen", place: .mac) { shareContent }
+            if let waitingLink { browserCard(waitingLink) }
             if let message {
                 InfoBox(style: messageOK ? .success : .warning, text: "\(message)")
                 if let messageLink {
-                    Link("In Tailscale öffnen: \(messageLink.absoluteString)", destination: messageLink)
-                        .font(.callout).lineLimit(1).truncationMode(.middle)
+                    Link("Seite bei Tailscale öffnen", destination: messageLink).font(.callout)
+                        .help(messageLink.absoluteString)
                 }
             }
+            HelpDisclosure(title: "Andere Möglichkeiten") { otherOptions }
         }
         .task { await detect() }
         .onAppBecomesActive { Task { await detect() } }
-        .alert("Server öffentlich freigeben?", isPresented: $confirmFunnel) {
-            Button("Freigeben") { Task { await share(publicly: true) } }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Tailscale Funnel macht den Server unter einer https-Adresse im Internet erreichbar. Nutzen kann ihn nur, wer mit deinem Konto angemeldet ist. Funnel muss in deinem Tailscale-Konto erlaubt sein.")
+    }
+
+    private var statusRow: some View {
+        HStack(spacing: 10) {
+            Image(systemName: reachable ? "checkmark.circle.fill" : (m.publicURL.isEmpty ? "circle.dashed" : "wifi"))
+                .font(.title2)
+                .foregroundStyle(reachable ? Color.green : .secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Erreichbar: \(controller.reachabilityKind)").font(.headline)
+                if !m.publicURL.isEmpty {
+                    Text(m.publicURL).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var tailscaleContent: some View {
+        if !checked {
+            ProgressView().controlSize(.small)
+        } else if let ts = tailscale, tailscaleReady {
+            Label("Erledigt: Tailscale ist angemeldet (\(ts.dnsName ?? "")).", systemImage: "checkmark.circle.fill")
+                .font(.callout).foregroundStyle(.green)
+        } else if Tailscale.isInstalled {
+            Text("Tailscale ist installiert, aber noch nicht angemeldet. Öffne Tailscale oben in der Menüleiste und melde dich an, zum Beispiel mit deinem Google- oder Apple-Konto. Kommst du zurück, prüft der Assistent von selbst.")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if let diag = tailscale?.diagnostic {
+                Text(diag).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("Tailscale öffnen") { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Tailscale.app")) }
+                Button("Erneut prüfen") { Task { checked = false; await detect() } }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("1. Lade Tailscale für den Mac und installiere es.")
+                Text("2. Öffne Tailscale. macOS fragt, ob Tailscale eine VPN-Verbindung hinzufügen darf: **Erlauben**.")
+                Text("3. Melde dich an. Hast du noch kein Konto, legst du es dabei an, zum Beispiel mit Google oder Apple.")
+                Text("4. Komm hierher zurück, der Assistent erkennt Tailscale von selbst.")
+            }
+            .font(.callout).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Link("Tailscale laden", destination: URL(string: "https://tailscale.com/download/mac")!)
+                Button("Erneut prüfen") { Task { await detect() } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var shareContent: some View {
+        if controller.reachableEverywhere {
+            Label("Erledigt: Deine Scoops sind von überall erreichbar. AIS Scoops auf dem iPhone bekommt die Adresse von selbst, dort musst du nichts tun.",
+                  systemImage: "checkmark.circle.fill")
+                .font(.callout).foregroundStyle(.green).fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("Dann erreichen dich deine Scoops auch unterwegs, etwa im Mobilfunknetz. Die Adresse liegt im Internet, nutzen kann den Server aber nur, wer mit deinem AIS-Scoops-Konto angemeldet ist.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("Von überall erreichbar machen") { Task { await share(publicly: true) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busy || controller.test || !tailscaleReady)
+                if busy, waitingLink == nil {
+                    ProgressView().controlSize(.small)
+                    if let progress { Text(progress).font(.callout).foregroundStyle(.secondary) }
+                }
+            }
+            if !tailscaleReady, checked {
+                Text("Geht, sobald Schritt 1 erledigt ist.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func browserCard(_ link: URL) -> some View {
+        SetupCard(symbol: "safari", title: "Einmal im Browser erlauben", place: .browser) {
+            Text("Dein Tailscale-Konto ist neu, deshalb muss die Freigabe einmal erlaubt werden. Die Seite dafür ist im Browser offen:")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("1. Falls gefragt, bei Tailscale anmelden.")
+                Text(confirmInstruction(link))
+                Text("3. Zurück zu diesem Fenster. Es geht von selbst weiter.")
+            }
+            .font(.callout).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Warte auf die Bestätigung bei Tailscale …").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Seite erneut öffnen") { NSWorkspace.shared.open(link) }
+                Button("Abbrechen") { cancel() }
+            }
+        }
+    }
+
+    private func confirmInstruction(_ link: URL) -> LocalizedStringKey {
+        if link.path.hasPrefix("/admin/dns") { return "2. Unten bei **HTTPS Certificates** auf **Enable HTTPS** klicken." }
+        if link.path.hasPrefix("/admin/acls") {
+            return "2. Prüfen, ob unter **nodeAttrs** für dein Konto „funnel“ eingetragen ist, und speichern."
+        }
+        return "2. Auf den Knopf zum Erlauben klicken (**Enable**)."
+    }
+
+    @ViewBuilder
+    private var otherOptions: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nur meine Geräte").font(.headline)
+                Text("Erreichbar nur für Geräte, auf denen du ebenfalls Tailscale angemeldet hast. Dafür brauchst du Tailscale auch auf dem iPhone.")
+                    .foregroundStyle(.secondary)
+                Button("Nur für meine Geräte freigeben") { Task { await share(publicly: false) } }
+                    .disabled(busy || controller.test || !tailscaleReady)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nur im eigenen WLAN").font(.headline)
+                Text("Ohne Tailscale. Die App erreicht den Server nur, wenn iPhone und Mac im selben WLAN sind, unterwegs nicht.")
+                    .foregroundStyle(.secondary)
+                Button("Nur im eigenen WLAN freigeben") { Task { await run { try await controller.useLocalNetwork() } } }
+                    .disabled(busy || controller.test)
+            }
+            if !m.publicURL.isEmpty {
+                Button("Freigabe zurücknehmen (dann nur noch hier am Mac)") { Task { await run { try await controller.useOnlyThisMac() } } }
+                    .buttonStyle(.link)
+                    .disabled(busy || controller.test)
+            }
         }
     }
 
@@ -431,28 +588,103 @@ struct ReachStep: View {
         checked = true
     }
 
+    private func cancel() {
+        cancelled = true
+        extender?.cancel()
+        waitingLink = nil
+    }
+
+    /// Öffnet eine Seite im Browser (pro Klick auf „Freigeben“ jede Seite nur einmal) und zeigt die Wartekarte.
+    private func openForConfirmation(_ link: URL) {
+        guard !cancelled else { return }
+        if waitingLink != link { NSWorkspace.shared.open(link) }
+        waitingLink = link
+    }
+
     private func share(publicly: Bool) async {
-        guard let ts = tailscale, !controller.test else { return }
+        guard var ts = tailscale, !controller.test else { return }
         busy = true
+        cancelled = false
         messageLink = nil
         messageOK = false
-        message = publicly ? String(localized: "Richte Funnel auf Port \(String(m.port)) ein …")
-            : String(localized: "Richte Tailscale Serve auf Port \(String(m.port)) ein …")
-        defer { busy = false }
-        // Immer der AKTUELLE Port des Servers (kann nach einem Ausweichen z. B. 8788 statt 8787 sein).
-        switch await Tailscale.share(info: ts, localPort: m.port, publicly: publicly) {
-        case .success(let url):
-            do {
-                try await controller.setPublicURL(url, tailnet: publicly ? nil : url)
-                messageOK = true
-                message = String(localized: "✓ Erreichbar unter \(url). AIS Scoops bekommt die Adresse in wenigen Sekunden.")
-            } catch {
-                message = String(localized: "Freigabe aktiv, aber die Adresse ließ sich nicht speichern: \(error.localizedDescription)")
-            }
-        case .failure(let e):
-            message = String(localized: "Tailscale meldet: \(e.message)")
-            messageLink = e.link
+        message = nil
+        progress = String(localized: "Wird eingerichtet, das dauert bis zu einer halben Minute …")
+        defer {
+            busy = false
+            progress = nil
+            waitingLink = nil
+            extender = nil
         }
+        var attempt = 0
+        while !cancelled {
+            attempt += 1
+            let ext = ProcessRunner.TimeoutExtender(timeout: 30)
+            extender = ext
+            // Immer der AKTUELLE Port des Servers (kann nach einem Ausweichen z. B. 8788 statt 8787 sein).
+            let result = await Tailscale.share(info: ts, localPort: m.port, publicly: publicly, control: ext) { link in
+                Task { @MainActor in openForConfirmation(link) }
+            }
+            if cancelled { return }
+            switch result {
+            case .success(let url):
+                do {
+                    try await controller.setPublicURL(url, tailnet: publicly ? nil : url)
+                    messageOK = true
+                    message = publicly
+                        ? String(localized: "Geschafft: Deine Scoops sind jetzt von überall erreichbar (\(url)). AIS Scoops auf dem iPhone übernimmt die Adresse in wenigen Sekunden.")
+                        : String(localized: "Geschafft: Deine Geräte mit Tailscale erreichen den Server jetzt unter \(url).")
+                } catch {
+                    message = String(localized: "Freigabe aktiv, aber die Adresse ließ sich nicht speichern: \(error.localizedDescription)")
+                }
+                return
+            case .failure(let e):
+                // Nicht erlaubt (neues Konto): Seite öffnen und warten, bis Tailscale die Freigabe erlaubt. Ohne Link
+                // von Tailscale erst zweimal neu versuchen (direkt nach dem Anlegen kommt der Link oft erst dann).
+                guard e.needsEnabling, attempt < 8, !(e.timedOut && ext.extended) else {
+                    message = e.message
+                    messageLink = e.link
+                    return
+                }
+                if !e.linkFromTailscale, waitingLink == nil, attempt < 3 {
+                    try? await Task.sleep(for: .seconds(2))
+                    continue
+                }
+                if let link = e.linkFromTailscale ? e.link : fallbackLink(ts, publicly: publicly) ?? e.link {
+                    openForConfirmation(link)
+                }
+                guard let ready = await waitUntilAllowed(publicly: publicly) else {
+                    if !cancelled {
+                        message = e.message
+                        messageLink = e.link
+                    }
+                    return
+                }
+                ts = ready
+            }
+        }
+    }
+
+    /// Passende Seite der Adminkonsole, wenn Tailscale selbst keinen Link nennt
+    private func fallbackLink(_ ts: Tailscale.Info, publicly: Bool) -> URL? {
+        guard let caps = ts.capabilities else { return nil }
+        if !caps.contains("https") { return Tailscale.adminDNS }
+        return publicly && !caps.contains("funnel") ? Tailscale.adminACLs : nil
+    }
+
+    /// Fragt alle 3 Sekunden bei Tailscale nach (bis 10 Minuten), ob die Freigabe jetzt erlaubt ist. Meldet Tailscale
+    /// keine Fähigkeiten, geht es nach 10 Sekunden mit einem neuen Versuch weiter.
+    private func waitUntilAllowed(publicly: Bool) async -> Tailscale.Info? {
+        let start = Date()
+        while !cancelled, Date().timeIntervalSince(start) < 600 {
+            try? await Task.sleep(for: .seconds(3))
+            guard let info = await Tailscale.detect(), info.dnsName != nil else { continue }
+            switch info.allows(publicly: publicly) {
+            case true?: return info
+            case nil where Date().timeIntervalSince(start) > 10: return info
+            default: continue
+            }
+        }
+        return nil
     }
 
     private func run(_ action: () async throws -> Void) async {
@@ -463,7 +695,7 @@ struct ReachStep: View {
             try await action()
             messageOK = true
             message = m.publicURL.hasPrefix("https://")
-                ? String(localized: "✓ Gespeichert. Der Server startet kurz neu; die öffentliche Adresse \(m.publicURL) bleibt bestehen.")
+                ? String(localized: "✓ Gespeichert. Der Server startet kurz neu; die Adresse für unterwegs \(m.publicURL) bleibt bestehen.")
                 : String(localized: "✓ Gespeichert. Der Server startet kurz neu.")
         } catch {
             messageOK = false
@@ -472,7 +704,7 @@ struct ReachStep: View {
     }
 }
 
-// MARK: - 6. Dauerbetrieb
+// MARK: - 7. Dauerbetrieb
 
 struct AwakeStep: View {
     @Bindable var controller: ServerController

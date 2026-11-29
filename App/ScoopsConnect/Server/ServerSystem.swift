@@ -11,6 +11,15 @@ nonisolated enum Tailscale {
         var dnsName: String?  // z. B. lenas-mac.tail1234.ts.net
         /// Was Tailscale gemeldet hat, falls die Erkennung scheitert (für die Anzeige)
         var diagnostic: String? = nil
+        /// Fähigkeiten dieses Geräts im Tailnet (`Self.Capabilities`/`Self.CapMap`), nil = unbekannt
+        var capabilities: Set<String>? = nil
+
+        /// Darf dieses Gerät freigeben? `https` (Zertifikate) braucht beides, `funnel` nur „von überall“.
+        /// nil = Tailscale meldet keine Fähigkeiten (ältere Version), dann entscheidet erst der Versuch.
+        func allows(publicly: Bool) -> Bool? {
+            guard let caps = capabilities else { return nil }
+            return caps.contains("https") && (!publicly || caps.contains("funnel"))
+        }
     }
 
     /// Reihenfolge: eigenständige CLI zuerst, dann die App-Binärdatei (App-Store- bzw. Standalone-App).
@@ -33,8 +42,33 @@ nonisolated enum Tailscale {
         return env
     }
 
-    static func run(_ cli: String, _ args: [String], timeout: TimeInterval) async -> ProcessRunner.Output {
-        await ProcessRunner.run(cli, args, timeout: timeout, environment: cliEnvironment)
+    static func run(_ cli: String, _ args: [String], timeout: TimeInterval, onLine: (@Sendable (String) -> Void)? = nil,
+                    extender: ProcessRunner.TimeoutExtender? = nil) async -> ProcessRunner.Output {
+        await ProcessRunner.run(cli, args, timeout: timeout, environment: cliEnvironment, onLine: onLine, extender: extender)
+    }
+
+    /// Freigabe-Link, den Tailscale ausgibt (z. B. https://login.tailscale.com/f/funnel?node=…)
+    static func loginLink(in text: String) -> URL? {
+        text.range(of: #"https://login\.tailscale\.com/[^\s"']+"#, options: .regularExpression)
+            .flatMap { URL(string: String(text[$0])) }
+    }
+
+    /// Ersatz, wenn Tailscale keinen Link nennt: DNS-Seite (HTTPS-Zertifikate) bzw. Zugriffsregeln (Funnel)
+    static let adminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
+    static let adminACLs = URL(string: "https://login.tailscale.com/admin/acls/file")!
+
+    static func capabilities(_ selfNode: JSONValue?) -> Set<String>? {
+        var caps: Set<String> = []
+        var known = false
+        if case .array(let list)? = selfNode?["Capabilities"] {
+            known = true
+            caps.formUnion(list.compactMap(\.string))
+        }
+        if case .object(let map)? = selfNode?["CapMap"] {
+            known = true
+            caps.formUnion(map.keys)
+        }
+        return known ? caps : nil
     }
 
     static func detect() async -> Info? {
@@ -58,7 +92,8 @@ nonisolated enum Tailscale {
             let running = state == "Running" || online
             let shown = state.isEmpty ? String(localized: "unbekannt", comment: "Unbekannter Wert (Programmname, Zustand von Tailscale)") : state
             let diag = running ? nil : String(localized: "Tailscale meldet den Zustand „\(shown)“.")
-            return Info(cli: cli, running: running, dnsName: dns?.isEmpty == false ? dns : nil, diagnostic: diag)
+            return Info(cli: cli, running: running, dnsName: dns?.isEmpty == false ? dns : nil, diagnostic: diag,
+                        capabilities: capabilities(json["Self"]))
         }
         return Info(cli: clis[0], running: false, diagnostic: lastDiag)
     }
@@ -69,11 +104,28 @@ nonisolated enum Tailscale {
     /// `tailscale serve` (nur Tailnet) bzw. `tailscale funnel` (öffentlich) auf den lokalen Server – immer auf den
     /// AKTUELLEN Port `localPort`. `httpsPort` = Port der https-Adresse (Standard: Funnel 10000, sonst = localPort).
     /// Rückgabe: die neue Adresse oder eine verständliche Fehlermeldung (mit Link, falls Tailscale einen liefert).
-    static func share(info: Info, localPort: Int, publicly: Bool, httpsPort: Int? = nil) async -> Result<String, ShareError> {
+    ///
+    /// Bei einem neuen Tailscale-Konto ist die Freigabe noch nicht erlaubt. Tailscale gibt dann einen Link aus und
+    /// wartet, bis sie im Browser erlaubt ist. Mit `onLink` meldet `share` den Link sofort (der Assistent öffnet ihn)
+    /// und wartet bis zu 10 Minuten weiter; `control` kann das Warten abbrechen.
+    static func share(info: Info, localPort: Int, publicly: Bool, httpsPort: Int? = nil,
+                      control: ProcessRunner.TimeoutExtender? = nil,
+                      onLink: (@Sendable (URL) -> Void)? = nil) async -> Result<String, ShareError> {
         guard let dns = info.dnsName else { return .failure(ShareError(message: String(localized: "Tailscale ist nicht angemeldet."))) }
         let https = httpsPort ?? (publicly ? funnelPort : localPort)
+        var extender = control
+        var watcher: (@Sendable (String) -> Void)?
+        if let onLink {
+            let ext = control ?? ProcessRunner.TimeoutExtender(timeout: 30)
+            extender = ext
+            watcher = { line in
+                guard !ext.extended, let link = loginLink(in: line) else { return }
+                ext.extend(by: 600)
+                onLink(link)
+            }
+        }
         let r = await run(info.cli, [publicly ? "funnel" : "serve", "--bg", "--https=\(https)",
-                                     "http://127.0.0.1:\(localPort)"], timeout: 25)
+                                     "http://127.0.0.1:\(localPort)"], timeout: 30, onLine: watcher, extender: extender)
         let out = (r.stderr + "\n" + r.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
         guard r.status == 0, !r.timedOut else { return .failure(explain(out, status: r.status, timedOut: r.timedOut, publicly: publicly)) }
         // Prüfen, ob die Freigabe wirklich aktiv ist und auf den richtigen Port zeigt.
@@ -88,21 +140,31 @@ nonisolated enum Tailscale {
     }
 
     /// Typische Tailscale-Meldungen verständlich machen; ein Freigabe-Link aus der Ausgabe wird mitgegeben.
+    ///
+    /// Neues Konto: Meist kommt „Funnel is not enabled … To enable, visit: <Link>“. Manchmal (erste Versuche direkt
+    /// nach dem Anlegen) nur „Funnel not available; HTTPS must be enabled“ bzw. „… "funnel" node attribute not set“
+    /// ohne Link; dann `needsEnabling` mit Ersatz-Link aus der Adminkonsole und `linkFromTailscale == false`.
     static func explain(_ out: String, status: Int32, timedOut: Bool, publicly: Bool) -> ShareError {
-        let link = out.range(of: #"https://login\.tailscale\.com/[^\s"']+"#, options: .regularExpression)
-            .flatMap { URL(string: String(out[$0])) }
+        let link = loginLink(in: out)
         let lower = out.lowercased()
+        let enable = String(localized: "Bei einem neuen Tailscale-Konto muss das einmal erlaubt werden. Bestätige es im Browser bei Tailscale, danach geht es hier von selbst weiter.")
         if lower.contains("funnel is not enabled") || lower.contains("/f/funnel") || (publicly && lower.contains("funnel") && link != nil) {
-            return ShareError(message: String(localized: "Funnel ist in deinem Tailnet noch nicht erlaubt. Öffne den Link, erlaube Funnel für diesen Mac und klicke danach erneut auf „Öffentlich freigeben“."), link: link)
+            return ShareError(message: enable, link: link ?? adminDNS, needsEnabling: true, linkFromTailscale: link != nil, timedOut: timedOut)
+        }
+        if lower.contains("https must be enabled") {
+            return ShareError(message: enable, link: link ?? adminDNS, needsEnabling: true, linkFromTailscale: link != nil, timedOut: timedOut)
+        }
+        if lower.contains("node attribute not set") || lower.contains("/s/no-funnel") || lower.contains("funnel not available") {
+            return ShareError(message: enable, link: link ?? adminACLs, needsEnabling: true, linkFromTailscale: link != nil, timedOut: timedOut)
         }
         if lower.contains("https") && (lower.contains("not enabled") || lower.contains("/f/serve") || lower.contains("certificate")) {
-            return ShareError(message: String(localized: "HTTPS-Zertifikate sind in deinem Tailnet nicht aktiviert. Öffne den Link (oder Tailscale-Adminkonsole → DNS → HTTPS-Zertifikate aktivieren) und versuche es dann erneut."), link: link)
+            return ShareError(message: enable, link: link ?? adminDNS, needsEnabling: true, linkFromTailscale: link != nil, timedOut: timedOut)
         }
         if let link {
-            return ShareError(message: String(localized: "Tailscale braucht eine Bestätigung im Browser. Öffne den Link und versuche es danach erneut."), link: link)
+            return ShareError(message: String(localized: "Tailscale braucht eine Bestätigung im Browser. Öffne den Link und versuche es danach erneut."), link: link, timedOut: timedOut)
         }
         if timedOut {
-            return ShareError(message: String(localized: "Tailscale hat nicht geantwortet (Zeitüberschreitung). Ist Tailscale angemeldet und verbunden?"), link: nil)
+            return ShareError(message: String(localized: "Tailscale hat nicht geantwortet (Zeitüberschreitung). Ist Tailscale angemeldet und verbunden?"), link: nil, timedOut: true)
         }
         return ShareError(message: out.isEmpty ? String(localized: "Tailscale-Fehler \(String(status))") : String(out.prefix(400)), link: nil)
     }
@@ -110,6 +172,11 @@ nonisolated enum Tailscale {
     struct ShareError: Error, Sendable {
         let message: String
         var link: URL? = nil
+        /// Die Freigabe ist im Tailscale-Konto noch nicht erlaubt (neues Konto): im Browser erlauben, dann erneut
+        var needsEnabling = false
+        /// `link` stammt von Tailscale selbst (sonst: Ersatz aus der Adminkonsole)
+        var linkFromTailscale = true
+        var timedOut = false
     }
 
     /// Eine aktive Freigabe laut `tailscale serve status --json`.

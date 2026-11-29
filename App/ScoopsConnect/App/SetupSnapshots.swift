@@ -35,6 +35,7 @@ enum SetupSnapshots {
         Scenario(file: "2-ki-zugang-leer", step: .keys, linked: true),
         Scenario(file: "2-ki-zugang-abo", step: .keys, linked: true, claudeAbo: true),
         Scenario(file: "2-ki-zugang-schluessel", step: .keys, linked: true, keys: ["anthropic"]),
+        Scenario(file: "2b-apps", step: .apps, linked: true, claudeAbo: true),
         Scenario(file: "3-mac", step: .mac, linked: true, claudeAbo: true),
         Scenario(file: "4-unterwegs", step: .reach, linked: true, claudeAbo: true, thisMac: true, accessibility: true),
         Scenario(file: "5-dauerbetrieb", step: .awake, linked: true, claudeAbo: true,
