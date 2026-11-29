@@ -37,8 +37,6 @@ TEXTS: dict = {
     "Abo-Limit erreicht – Bildschirm über den API-Schlüssel": "Subscription limit reached, using the API key for the screen",
     "Arbeitet mit der eigenen Schleife weiter (Codex nicht verfügbar)":
         "Continues with its own loop (Codex isn't available)",
-    "Bildschirm über Claude statt Codex Computer Use ({reason})":
-        "Uses the screen via Claude instead of Codex Computer Use ({reason})",
 
     # -- Ereigniszeilen im Chat ---------------------------------------------------------------------------------------
     "Aufgabe geplant: {title} · {when}": "Task scheduled: {title} · {when}",

@@ -2,7 +2,7 @@
 
 OpenAI-Scoops, die über das **ChatGPT-Abo (Codex)** laufen, bedienen den Server-Mac mit dem Computer Use von Codex
 (App „Codex Computer Use“, MCP-Server `computer-use` = `SkyComputerUseClient mcp`) statt mit unserem Werkzeug
-`bildschirm` bzw. – in Aufgaben – der Claude-Teilaufgabe `bildschirm_aufgabe`.
+`bildschirm` bzw. – in Aufgaben – der Teilaufgabe `bildschirm_aufgabe`.
 
 Code: `Server/src/aisbot/codex_cu.py` (Erkennen, Konfiguration, `Gate`), `codex_cu_launch.py` (Startprogramm),
 `engine_abo.CodexChatEngine` (Chat), `tasks._run_codex`/`_codex_session`/`_screen` (Aufgaben), `bots.codex_cu_plan`,
@@ -36,6 +36,12 @@ Codex Computer Use (Codex Computer Use fehlen macOS-Rechte)“; beim Auftreten d
 Stunde ein Ereignis im Chat mit der Anleitung (Systemeinstellungen › Datenschutz & Sicherheit › Bedienungshilfen und
 Bildschirm- & Systemaudioaufnahme: „Codex Computer Use“ erlauben). Der Server erteilt nie selbst Rechte und klickt keine
 Systemdialoge.
+
+Seit Server 1.5.3 sagt der Scoop es auch, wenn die App gar nicht erst da ist: Will ein ChatGPT-Lauf am Server-Mac den
+Bildschirm nutzen und Computer Use fehlt (4) oder ist gesperrt (5), steht höchstens einmal am Tag ein Ereignis mit der
+Einrichtung im Chat (`bots._cu_setup_notice`, Zeitpunkt in der Einstellung `codex_cu_setup_notice_until`): ChatGPT-App
+(oder Codex-App) am Server-Mac laden, mit demselben ChatGPT-Konto anmelden, Computer Use einmal einschalten, Rechte
+erteilen. Sonst arbeitet der Scoop still über den Scoops-Bildschirm weiter, und niemand merkt, dass etwas fehlt.
 
 ## Einbindung
 
@@ -107,9 +113,13 @@ wieder Bild und Bedienbaum.
 
 - Chat: `bildschirm` antwortet, solange Computer Use klappt, mit „Nimm … computer-use“. Scheitert Computer Use (Rechte,
   App, Start), arbeitet `bildschirm` normal weiter (dieselbe Belegung des Rechners).
-- Aufgaben: `bildschirm_aufgabe` (Claude) entfällt entsprechend und bleibt Ersatz; vor der Teilaufgabe gibt das Gate den
-  Rechner frei, damit sie ihn belegen kann. Zeile „Bildschirm über Claude statt Codex Computer Use (…)“, wenn Computer Use
+- Aufgaben: `bildschirm_aufgabe` entfällt entsprechend und bleibt Ersatz; vor der Teilaufgabe gibt das Gate den
+  Rechner frei, damit sie ihn belegen kann. Zeile „Bildschirm über Scoops statt Codex Computer Use (…)“, wenn Computer Use
   gar nicht erst ging.
+- Wer die Teilaufgabe übernimmt (`tasks._screen_provider`, seit 1.5.3): der Anbieter der Aufgabe, wenn er auf dem Server
+  läuft (Abo oder API-Schlüssel), sonst der andere. Eine Codex-Aufgabe mit nur ChatGPT-Abo nimmt also einen Codex-Lauf
+  mit dem Scoops-Werkzeug `bildschirm` (wie der Codex-Chat, `tasks._screen_openai`), nie Claude. Vorher ging die
+  Teilaufgabe immer an Claude und scheiterte ohne Claude-Login mit „Claude-Code-Anmeldung abgelaufen“.
 
 ## Messung (18.11.2026, MacBook Pro M5, eigener Test-`CODEX_HOME`)
 

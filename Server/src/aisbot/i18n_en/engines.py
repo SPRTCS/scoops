@@ -92,12 +92,14 @@ TEXTS: dict = {
     "Datei ändern: {name}": "Edit file: {name}",
     "Datei: {path}": "File: {path}",
     # -- Codex Computer Use (codex_cu.py) ---------------------------------------------------------------------------
-    "Codex Computer Use ist auf dem Server-Mac nicht installiert. Einrichten: in der ChatGPT- bzw. Codex-App am "
-    "Server-Mac Computer Use einmal einschalten (installiert „Codex Computer Use“ unter ~/.codex/computer-use) und die "
-    "Rechte für Bedienungshilfen und Bildschirmaufnahme erteilen.":
-        "Codex Computer Use isn't installed on the server Mac. To set it up, turn on Computer Use once in the ChatGPT "
-        "or Codex app on the server Mac (this installs “Codex Computer Use” in ~/.codex/computer-use) and grant the "
-        "Accessibility and Screen Recording permissions.",
+    "Codex Computer Use fehlt auf dem Server-Mac. Bis dahin bedienen ChatGPT-Scoops den Bildschirm über den "
+    "Scoops-Bildschirm (langsamer). Einrichten: Am Server-Mac die ChatGPT-App (oder die Codex-App) laden, mit "
+    "demselben ChatGPT-Konto anmelden und dort Computer Use einmal einschalten (installiert „Codex Computer "
+    "Use“ unter ~/.codex/computer-use). Danach die Rechte für Bedienungshilfen und Bildschirmaufnahme erteilen.":
+        "Codex Computer Use is missing on the server Mac. Until then, ChatGPT Scoops use the screen through the Scoops "
+        "screen (slower). To set it up, download the ChatGPT app (or the Codex app) on the server Mac, sign in with the "
+        "same ChatGPT account and turn on Computer Use there once (this installs “Codex Computer Use” in "
+        "~/.codex/computer-use). Then grant the Accessibility and Screen Recording permissions.",
     "Codex Computer Use fehlen macOS-Rechte. Am Server-Mac in Systemeinstellungen › Datenschutz & Sicherheit › "
     "Bedienungshilfen und › Bildschirm- & Systemaudioaufnahme „Codex Computer Use“ erlauben (bzw. dem Fenster von "
     "Computer Use folgen). Bis dahin arbeiten die Scoops über den Scoops-Bildschirm.":

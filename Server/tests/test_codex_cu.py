@@ -225,7 +225,7 @@ def test_decide() -> None:
     use, reason = codex_cu.decide(LOCAL, db)
     ok(not use and "nicht installiert" in reason, "App fehlt → alter Weg mit Grund")
     st = codex_cu.status()
-    ok(not st["installed"] and "ChatGPT- bzw. Codex-App" in st["hint"], "Status mit Einrichtungs-Hinweis")
+    ok(not st["installed"] and "ChatGPT-App" in st["hint"], "Status mit Einrichtungs-Hinweis")
     os.environ["AISBOT_CODEX_CU_APP"] = str(FAKE_APP)
     codex_cu.block("rechte", "permissions are still pending")
     use, reason = codex_cu.decide(LOCAL, db)
@@ -466,12 +466,19 @@ def test_task(bid: str) -> None:
     ok(got["app"] == {"action": "accept", "content": {}}, "App-Freigabe in der Aufgabe über die Karte im Chat")
     ok(LOCAL.holder is None, "Bildschirm nach der Aufgabe frei")
 
-    # Computer Use fehlt mitten in der Aufgabe → Claude-Teilaufgabe als Ersatz, Rechner vorher freigegeben
+    # Computer Use fehlt mitten in der Aufgabe → Bildschirm-Helfer über Codex (ChatGPT-Abo, nie Claude), Rechner
+    # vorher freigegeben
     calls: list = []
-    real_run = service.engine.run
+    claude_calls: list = []
+    real_run, real_codex_run = service.engine.run, service.codex_abo.run
 
     def fake_engine_run(**kw):
+        claude_calls.append(kw.get("model"))
+        raise AssertionError("Claude darf bei einer Codex-Aufgabe mit ChatGPT-Abo nicht den Bildschirm übernehmen")
+
+    def fake_codex_run(**kw):
         calls.append(LOCAL.holder)
+        got["helper"] = kw
         from aisbot.config import UsageBook
         from aisbot.engine import Outcome
         return Outcome("Überschrift: Example Domain", "end_turn", UsageBook(), [], True, kw["model"], 1, None)
@@ -484,16 +491,58 @@ def test_task(bid: str) -> None:
         got["sub2"] = run.__dict__["_tools"]["bildschirm_aufgabe"].handler({"auftrag": "Lies die Überschrift"})
         yield from fc.done("Fertig über den Ersatz.")
 
-    service.engine.run = fake_engine_run
+    service.engine.run, service.codex_abo.run = fake_engine_run, fake_codex_run
     fc.FakeCodex.script = script_missing
     try:
         run = tasks_mod.Run(t, tasks_mod.Progress(service, t), "tok")
         run.billing = "abo"
         final, _ = tasks._run_codex(run, "Lies die Überschrift")
     finally:
-        service.engine.run = real_run
+        service.engine.run, service.codex_abo.run = real_run, real_codex_run
     ok(got["sub2"] == "Überschrift: Example Domain" and calls == [None], "Ersatz über bildschirm_aufgabe, Rechner vorher frei")
+    ok(not claude_calls and got["helper"].get("hub") is not None and not got["helper"].get("allow_web"),
+       "Ersatz läuft über Codex mit dem Scoops-Bildschirm, nicht über Claude")
     ok(codex_cu.blocked()["kind"] == "fehlt", "fehlende App gemerkt")
+
+    # Wer den Bildschirm-Helfer stellt: eigener Anbieter, wenn nutzbar, sonst der andere (nie ein Anbieter ohne Zugang)
+    import aisbot.config as config_mod
+    real_routes = config_mod.provider_routes
+    no, abo, api = {"api": False, "abo": False}, {"api": False, "abo": True}, {"api": True, "abo": False}
+    cases = [({"openai": abo, "anthropic": no}, "openai", "openai", "nur ChatGPT-Abo → Codex-Helfer"),
+             ({"openai": abo, "anthropic": abo}, "openai", "openai", "Codex-Aufgabe nimmt Codex, auch mit Claude-Abo"),
+             ({"openai": abo, "anthropic": no}, "claude", "openai", "Claude-Aufgabe ohne Claude-Zugang → Codex-Helfer"),
+             ({"openai": no, "anthropic": api}, "openai", "anthropic", "Codex ohne Zugang, Claude-Schlüssel → Claude"),
+             ({"openai": no, "anthropic": abo}, "claude", "anthropic", "Claude-Aufgabe bleibt bei Claude"),
+             ({"openai": no, "anthropic": no}, "openai", "openai", "gar kein Zugang → eigener Anbieter meldet es")]
+    try:
+        for routes, engine, want, label in cases:
+            config_mod.provider_routes = lambda only=None, r=routes: r
+            ok(tasks_mod.TaskService._screen_provider({"engine": engine}) == want, label)
+    finally:
+        config_mod.provider_routes = real_routes
+
+    # Fehlt Codex Computer Use am Server-Mac, sagt der Scoop es im Chat (mit Einrichtung), höchstens einmal am Tag
+    def setup_notices() -> list:
+        return [m for m in service.db.messages(bid, limit=200)
+                if m["role"] == "event" and (m.get("meta") or {}).get("codex_cu") == "fehlt"
+                and "ChatGPT-App" in (m.get("text") or "")]
+
+    os.environ["AISBOT_CODEX_CU_APP"] = str(TMP / "fehlt.app")
+    service.db.set_setting("codex_cu_setup_notice_until", "0")
+    service._cu_notice = 0.0
+    try:
+        n0 = len(setup_notices())
+        plan = service.codex_cu_plan(bid, bid, LOCAL)
+        service.codex_cu_plan(bid, bid, LOCAL)
+        ok(not plan["use"] and len(setup_notices()) == n0 + 1, "App fehlt am Server-Mac → ein Hinweis im Chat, nicht bei jedem Lauf")
+        HUBS["hub"] = VM
+        service.db.set_setting("codex_cu_setup_notice_until", "0")
+        service.codex_cu_plan(bid, bid, VM)
+        ok(len(setup_notices()) == n0 + 1, "Scoop an der VM: kein Hinweis")
+    finally:
+        HUBS["hub"] = LOCAL
+        os.environ["AISBOT_CODEX_CU_APP"] = str(FAKE_APP)
+        codex_cu.clear_block()
     codex_cu.clear_block()
 
 
