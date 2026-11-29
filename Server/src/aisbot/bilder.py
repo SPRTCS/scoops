@@ -212,6 +212,57 @@ def _heic_to_png(data: bytes) -> bytes | None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# Fotos aus dem Chat direkt an das Modell (docs/bilder.md): Kamerafotos (12–48 MP, oft über 5 MB, HEIC) werden
+# verkleinert, sonst lehnt die Modell-Schnittstelle sie ab (5 MB pro Bild als Base64) und der Scoop sieht nur den Namen.
+CHAT_IMAGE_SIDE = 2000  # lange Seite in Pixeln; Belege und Text bleiben lesbar, mehr nutzt das Modell ohnehin nicht
+CHAT_IMAGE_MAX_BYTES = 3_500_000  # Base64 (+33 %) bleibt unter 5 MB
+CHAT_IMAGE_MIMES = ("image/png", "image/jpeg", "image/gif", "image/webp")
+CHAT_IMAGE_SUFFIX = ".modell.jpg"  # verkleinerte Fassung neben der Originaldatei (Original bleibt unverändert)
+
+
+def chat_image(path: str, mime: str) -> tuple[bytes, str] | None:
+    """Bild aus dem Chat für das Modell → (Daten, MIME) oder None (kein lesbares Bild). Kleine Bilder unverändert,
+    große und HEIC-Fotos als JPEG mit höchstens CHAT_IMAGE_SIDE Pixeln (zwischengespeichert, jeder Lauf liest sie neu)."""
+    src = Path(path)
+    try:
+        data = src.read_bytes()
+    except OSError:
+        return None
+    if mime in CHAT_IMAGE_MIMES and len(data) <= CHAT_IMAGE_MAX_BYTES:
+        try:
+            from PIL import Image
+            with Image.open(io.BytesIO(data)) as probe:  # nur der Kopf, schnell
+                if max(probe.size) <= CHAT_IMAGE_SIDE:
+                    return data, mime
+        except Exception:  # noqa: BLE001
+            return None
+    cache = src.with_name(src.name + CHAT_IMAGE_SUFFIX)
+    try:
+        if cache.exists() and cache.stat().st_mtime >= src.stat().st_mtime:
+            return cache.read_bytes(), "image/jpeg"
+    except OSError:
+        pass
+    try:
+        img = _open(data)
+    except Exception:  # noqa: BLE001
+        conv = _heic_to_png(data)
+        if not conv:
+            return None
+        try:
+            img = _open(conv)
+        except Exception:  # noqa: BLE001
+            return None
+    from PIL import ImageOps
+    img = ImageOps.exif_transpose(img)  # Kamerafotos: Ausrichtung aus EXIF übernehmen
+    img.thumbnail((CHAT_IMAGE_SIDE, CHAT_IMAGE_SIDE))
+    out = _encode(img, "JPEG")
+    try:
+        cache.write_bytes(out)
+    except OSError:
+        pass
+    return out, "image/jpeg"
+
+
 def prepare_input(data: bytes, name: str = "Bild") -> tuple[bytes, str]:
     """Eingabebild prüfen und für Codex vorbereiten → (Daten, Endung). Zu große Bilder werden verkleinert."""
     if len(data) > INPUT_MAX_BYTES:

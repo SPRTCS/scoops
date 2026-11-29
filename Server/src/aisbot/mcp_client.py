@@ -22,6 +22,10 @@ from .profile import user_name
 # Senden, Antworten, Weiterleiten von Mails läuft nur über die Mail-Karte (Freigabe durch Arman).
 MAIL_SEND = re.compile(r"^(GMAIL|OUTLOOK)_\w*(SEND|REPLY|FORWARD)")
 TOOLS_TTL = 30 * 60  # Werkzeuglisten 30 Minuten zwischenspeichern
+# Werkzeugliste vor einem Lauf: kurz warten, bei Fehlern eine Weile auslassen. Sonst hält ein hängender Server (z. B. der
+# eingebaute MCP-Server von Keynote, der gar nicht antwortet) jeden Lauf minutenlang auf, bevor der Scoop anfängt.
+LIST_TIMEOUT = 10.0
+FAIL_BACKOFF = 120.0
 SEP = "__"
 # Häufig gebrauchte Werkzeuge großer Server immer direkt laden (der Rest über die Werkzeugsuche).
 ALWAYS_LOADED = {
@@ -56,10 +60,11 @@ class MCPServer:
         self.session_id: str | None = None
         self._tools: list[dict] = []
         self._tools_at = 0.0
+        self._fail_at = 0.0  # letzter Fehler beim Laden der Werkzeugliste (FAIL_BACKOFF)
         self._lock = threading.Lock()
         self._id = 0
 
-    def _rpc(self, method: str, params: dict | None = None, notify: bool = False) -> dict:
+    def _rpc(self, method: str, params: dict | None = None, notify: bool = False, timeout: float | None = None) -> dict:
         self._id += 1
         body = {"jsonrpc": "2.0", "method": method, "params": params or {}}
         if not notify:
@@ -72,10 +77,11 @@ class MCPServer:
         self._auth(headers, tok)
         if self.session_id:
             headers["Mcp-Session-Id"] = self.session_id
-        r = self.http.post(self.url, headers=headers, json=body)
+        kw = {"timeout": httpx.Timeout(timeout, connect=min(timeout, 5.0))} if timeout else {}
+        r = self.http.post(self.url, headers=headers, json=body, **kw)
         if r.status_code == 401 and dynamic:  # Token abgelaufen/widerrufen: einmal erneuern und wiederholen
             self._auth(headers, self.token(force_refresh=True))
-            r = self.http.post(self.url, headers=headers, json=body)
+            r = self.http.post(self.url, headers=headers, json=body, **kw)
         if r.headers.get("mcp-session-id"):
             self.session_id = r.headers["mcp-session-id"]
         if notify:
@@ -101,29 +107,57 @@ class MCPServer:
         else:
             headers[self.header] = str(tok)
 
-    def _ensure_init(self) -> None:
+    def _ensure_init(self, timeout: float | None = None) -> None:
         if self.session_id is not None or self._tools_at:
             return
         try:
             self._rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                     "clientInfo": {"name": "ais-bot", "version": "1.5"}})
-            self._rpc("notifications/initialized", notify=True)
+                                     "clientInfo": {"name": "ais-bot", "version": "1.5"}}, timeout=timeout)
+            self._rpc("notifications/initialized", notify=True, timeout=timeout)
+        except httpx.TimeoutException:
+            raise
         except Exception:  # noqa: BLE001 - zustandslose Server brauchen kein initialize
             pass
 
+    def _list(self) -> list[dict]:
+        self._ensure_init(LIST_TIMEOUT)
+        tools, cursor = [], None
+        for _ in range(10):
+            res = self._rpc("tools/list", {"cursor": cursor} if cursor else {}, timeout=LIST_TIMEOUT)
+            tools += res.get("tools", [])
+            cursor = res.get("nextCursor")
+            if not cursor:
+                break
+        return tools
+
     def tools(self) -> list[dict]:
+        """Werkzeugliste (30 min zwischengespeichert). Antwortet der Server nicht binnen LIST_TIMEOUT oder mit einem
+        Fehler, gilt bis zu FAIL_BACKOFF die letzte bekannte Liste (sonst ein schneller Fehler ohne neue Anfrage).
+        Abgelaufene Sitzung (HTTP 404 „missing session“): einmal neu verbinden."""
         with self._lock:
-            if self._tools and time.time() - self._tools_at < TOOLS_TTL:
+            now = time.time()
+            if self._tools and now - self._tools_at < TOOLS_TTL:
                 return self._tools
-            self._ensure_init()
-            tools, cursor = [], None
-            for _ in range(10):
-                res = self._rpc("tools/list", {"cursor": cursor} if cursor else {})
-                tools += res.get("tools", [])
-                cursor = res.get("nextCursor")
-                if not cursor:
-                    break
-            self._tools, self._tools_at = tools, time.time()
+            if now - self._fail_at < FAIL_BACKOFF:
+                if self._tools:
+                    return self._tools
+                raise RuntimeError(self.last_error or f"{self.name}: nicht erreichbar")
+            try:
+                try:
+                    tools = self._list()
+                except RuntimeError as e:
+                    if "session" not in str(e).lower() and "HTTP 404" not in str(e):
+                        raise
+                    self.session_id, self._tools_at = None, 0.0  # Sitzung abgelaufen: neu verbinden
+                    tools = self._list()
+            except Exception as e:  # noqa: BLE001
+                self._fail_at = time.time()
+                self.last_error = (f"{self.name}: keine Antwort nach {int(LIST_TIMEOUT)} s"
+                                   if isinstance(e, httpx.TimeoutException) else str(e)[:300])
+                if self._tools:
+                    return self._tools
+                raise RuntimeError(self.last_error) from e
+            self._tools, self._tools_at, self._fail_at = tools, time.time(), 0.0
             self.last_error = None
             return tools
 
@@ -277,14 +311,34 @@ class MCPHub:
                 srv.last_error = str(e)[:300]
                 print(f"MCP {srv.name} nicht erreichbar: {e}", flush=True)
 
+    def _all_tools(self) -> list[tuple]:
+        """(Server, Werkzeuge oder Fehler) aller Server, gleichzeitig abgefragt: ein langsamer Server hält die anderen
+        und den Lauf nicht auf (höchstens LIST_TIMEOUT)."""
+        servers = list(self.servers.values())
+        if len(servers) <= 1:
+            out = []
+            for srv in servers:
+                try:
+                    out.append((srv, srv.tools()))
+                except Exception as e:  # noqa: BLE001
+                    out.append((srv, e))
+            return out
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(srv):
+            try:
+                return srv, srv.tools()
+            except Exception as e:  # noqa: BLE001
+                return srv, e
+        with ThreadPoolExecutor(max_workers=min(8, len(servers)), thread_name_prefix="mcp-tools") as pool:
+            return list(pool.map(one, servers))
+
     def tool_schemas(self) -> list[dict]:
         out = []
-        for srv in self.servers.values():
-            try:
-                tools = srv.tools()
-            except Exception as e:  # noqa: BLE001
-                srv.last_error = str(e)[:300]
-                print(f"MCP {srv.name}: {e}", flush=True)
+        for srv, tools in self._all_tools():
+            if isinstance(tools, Exception):
+                srv.last_error = str(tools)[:300]
+                print(f"MCP {srv.name}: {tools}", flush=True)
                 continue
             defer = len(tools) > 15  # kleine Server direkt laden, große nur über die Werkzeugsuche
             keep = ALWAYS_LOADED.get(srv.name, set())

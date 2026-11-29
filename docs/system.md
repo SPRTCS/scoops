@@ -146,9 +146,12 @@ Kurzbefehle-App, in Spotlight und für Siri, jeweils mit den eigenen Scoops als 
   Das Board gibt es nur auf dem eigenen Server, und in Gruppen braucht eine Aufgabe einen Akteur.
 - Die drei schreibenden Kurzbefehle verlangen ein entsperrtes Gerät (`authenticationPolicy`).
 - **Entitäten:** `ChatEntity` (Scoop, geteilter Scoop oder Gruppe) für Kurzbefehle, Siri und Spotlight; welche Chats
-  ein Kurzbefehl anbietet, legt sein `optionsProvider` fest. `ScoopEntity` (eigener Scoop) bleibt die Auswahl der
-  Widgets und Controls; der Typ ist aus dem Widget-Target nach `App/Shared/Intents` gezogen, bestehende
-  Widget-Einstellungen gelten weiter.
+  ein Kurzbefehl anbietet, legt sein `optionsProvider` fest. `ScoopEntity` (eigener oder mit mir geteilter Scoop)
+  bleibt die Auswahl der Widgets und Controls; der Typ ist aus dem Widget-Target nach `App/Shared/Intents` gezogen,
+  bestehende Widget-Einstellungen gelten weiter.
+- **Geteilte Scoops in Widgets (28.11.2026):** Der Widget-Schnappschuss enthält auch die mit mir geteilten Scoops
+  (`WidgetBot.shared`). Sie erscheinen nur, wenn man sie im Widget auswählt; Widgets ohne Auswahl, der Zähler
+  „arbeiten gerade“ und die Live-Aktivität bleiben bei den eigenen Scoops.
 
 ## Kontrollzentrum, Sperrbildschirm, Action-Button
 

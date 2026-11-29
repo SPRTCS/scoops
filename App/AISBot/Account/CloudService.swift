@@ -331,7 +331,7 @@ final class ConvexCloudService: CloudService {
 /// Beispielkonto mit zwei Servern für den Demo-Modus und Screenshots. Kopplungscode `DEMO2345` (oder jeder
 /// andere 8-stellige Code) fügt einen dritten Server hinzu, `FEHLER00` liefert einen Fehler.
 final class MockCloudService: CloudService {
-    static let demoUser = CloudUser(id: "u_demo", name: "Arman Samary", email: "arman@example.com")
+    static let demoUser = CloudUser(id: "u_demo", name: DemoUser.fullName, email: DemoUser.email)
 
     private var servers: [CloudServer] = [
         CloudServer(id: "s_studio", name: "Mac Studio", publicUrl: "https://mac-studio.tailnet.ts.net:8787",

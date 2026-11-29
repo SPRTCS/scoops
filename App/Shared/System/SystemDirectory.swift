@@ -159,8 +159,8 @@ nonisolated struct SystemDirectory: Codable, Hashable, Sendable {
         guard let snapshot = SharedContainer.loadSnapshot() else { return .empty }
         let chats = snapshot.bots.map { bot in
             SystemChat(id: bot.id, serverID: "", name: bot.name, label: bot.label, mascot: bot.mascot, members: nil,
-                       primary: false, pinned: bot.pinned, lastActiveAt: bot.lastMessageAt, canWrite: true,
-                       shared: false, ownerName: nil)
+                       primary: false, pinned: bot.pinned, lastActiveAt: bot.lastMessageAt, canWrite: !bot.isShared,
+                       shared: bot.isShared, ownerName: nil)
         }
         return SystemDirectory(generatedAt: snapshot.generatedAt, userName: snapshot.userName, demo: false,
                                activeServerID: nil, servers: [], chats: chats)

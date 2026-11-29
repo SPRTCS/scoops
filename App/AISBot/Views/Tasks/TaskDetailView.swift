@@ -26,9 +26,13 @@ struct TaskDetailView: View {
                 ScrollView {
                     GroupedStack {
                         summary(task)
-                        if task.isWaiting { waitingSection(task) }
-                        actions(task)
-                        if [.review, .done].contains(task.boardColumn) { reworkSection(task) }
+                        if board.isShared(task.id) {
+                            sharedNote(task)
+                        } else {
+                            if task.isWaiting { waitingSection(task) }
+                            actions(task)
+                            if [.review, .done].contains(task.boardColumn) { reworkSection(task) }
+                        }
                         if let p = task.prompt, !p.isEmpty {
                             GroupedSection("Auftrag") {
                                 Text(p)
@@ -53,6 +57,7 @@ struct TaskDetailView: View {
                             }
                         }
                         filesSection(task)
+                        if !board.isShared(task.id) { TaskChangesSection(task: task) }
                         timesSection(task)
                     }
                     .padding(.horizontal, 20)
@@ -126,6 +131,28 @@ struct TaskDetailView: View {
                 }
                 TaskFacts(task: task, size: 12.5)
                 if let access = task.access { TaskAccessDetail(access: access) }
+                if let nextName = task.nextBotName ?? task.nextBotId.flatMap({ store.bot($0)?.name }) {
+                    let modeText = task.nextMode == "immediate"
+                        ? String(localized: "sofort nach Abschluss")
+                        : String(localized: "nach deiner Abnahme")
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .appFont(12, weight: .semibold)
+                            .foregroundStyle(theme.accent)
+                        Text(task.childTaskId != nil
+                             ? String(localized: "Weitergegeben an \(nextName)")
+                             : String(localized: "Danach weiter an \(nextName) (\(modeText))"))
+                            .appFont(12.5, weight: .medium)
+                            .foregroundStyle(theme.textSecondary)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(theme.accent.opacity(0.10), in: Capsule())
+                }
+                if task.parentTaskId != nil {
+                    Label("Folgeaufgabe aus einer Aufgaben-Kette", systemImage: "link")
+                        .appFont(12, weight: .medium)
+                        .foregroundStyle(theme.textSecondary)
+                }
                 if let b = task.budgetUsd, !task.isNotStarted {
                     Text(limitText(b, maxMinutes: task.maxMinutes))
                         .appFont(11.5)
@@ -141,6 +168,21 @@ struct TaskDetailView: View {
         let limit = Formatting.usd(budget)
         guard let minutes = maxMinutes else { return String(localized: "Limit \(limit)", comment: "Kostenlimit einer Aufgabe") }
         return String(localized: "Limit \(limit) · \(minutes) min Arbeitszeit", comment: "Kostenlimit und Zeitlimit einer Aufgabe")
+    }
+
+    // MARK: Geteilter Scoop
+
+    /// Aufgabe eines mit mir geteilten Scoops: nur ansehen, steuern darf der Inhaber
+    private func sharedNote(_ task: BotTask) -> some View {
+        let owner = store.account.sharedWithMe.first { $0.botId == task.botId }?.ownerName
+        let text = owner.map { String(localized: "Aufgabe eines geteilten Scoops. Prüfen, starten und anhalten kann \($0).") }
+            ?? String(localized: "Aufgabe eines geteilten Scoops. Prüfen, starten und anhalten kann nur der Inhaber.")
+        return GroupedSection {
+            GroupedLabelRow(icon: "person.2.fill", iconColor: theme.textSecondary, title: text) {
+                Button { onOpenChat(task) } label: { Text("Zum Chat") }
+                    .buttonStyle(PillButtonStyle(kind: .secondary))
+            }
+        }
     }
 
     // MARK: Wartet auf Arman
@@ -279,6 +321,10 @@ struct TaskDetailView: View {
                                 .appFont(13)
                                 .foregroundStyle(current ? theme.textPrimary : theme.textSecondary)
                         }
+                    }
+                    if task.isRunning, let thought = task.thought {
+                        // Was das Modell gerade denkt (nur der neueste Gedanke)
+                        ThoughtRow(text: thought, lineLimit: 3)
                     }
                 }
                 .groupedRow(vertical: 12)

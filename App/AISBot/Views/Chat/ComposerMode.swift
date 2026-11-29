@@ -23,7 +23,7 @@ enum ComposerMode: String, CaseIterable, Identifiable {
         case .task: String(localized: "Aufgabe starten")
         case .routine: String(localized: "Routine anlegen")
         case .reminder: String(localized: "Erinnerung", comment: "Modus des Eingabefelds")
-        case .memory: String(localized: "Was weißt du über mich?")
+        case .memory: String(localized: "Gedächtnis", comment: "Modus des Eingabefelds")  // kurz wie die anderen Einträge
         }
     }
 

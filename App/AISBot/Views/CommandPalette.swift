@@ -464,15 +464,27 @@ struct CommandPalette: View {
                 store.showCreateGroup = true
             })
         }
-        // Scoop-Vorlagen (docs/vorlagen.md): anlegen aus einer Datei, den gewählten Scoop exportieren
+        if store.supportsBraindump && store.phase != .unconfigured {
+            items.append(PaletteItem(id: "a:braindump", title: String(localized: "Braindump starten"),
+                                     subtitle: String(localized: "Gedanken einsprechen oder tippen → Aufgaben & Termine"),
+                                     icon: .symbol("sparkles", theme.accent),
+                                     keywords: ["braindump", "sprachnotiz", "gedanken", "taten", "ideen", "voice", "dump"]) {
+                store.showBraindump = true
+            })
+        }
+        // Scoop-Vorlagen (docs/vorlagen.md): anlegen aus Galerie oder Datei, den gewählten Scoop exportieren
         if store.supportsTemplates {
             items.append(PaletteItem(id: "a:template", title: String(localized: "Scoop aus Vorlage …"),
-                                     subtitle: String(localized: "Eine .scoop-Datei öffnen"),
+                                     subtitle: String(localized: "Galerie oder .scoop-Datei öffnen"),
                                      icon: .symbol("doc.badge.plus", theme.accent),
-                                     keywords: ["vorlage", "importieren", "datei", "scoop-datei", "template", "öffnen",
+                                     keywords: ["vorlage", "galerie", "importieren", "datei", "scoop-datei", "template", "öffnen",
                                                 "import", "file", "open"],
                                      shortcut: ["⌘", "O"]) {
-                store.templates.showPicker = true
+                if store.supportsTemplateGallery {
+                    store.openTemplateGallery()
+                } else {
+                    store.templates.showPicker = true
+                }
             })
         }
         if let chat = store.selectedChatID, store.canExportTemplate(chat) {

@@ -131,6 +131,21 @@ Want to use your Scoops on the go? Turn on Tailscale in the server app. The full
 with computer use (for example Claude or ChatGPT on your Mac). It walks you through the app, the server app, AI access,
 Composio and Tailscale step by step. The guide is in German, the agent will talk to you in your language.
 
+### No Mac? Run it on Linux with Docker
+
+A Linux VPS (4 GB RAM for computer use) works as well. Chats, tasks, routines, your AI subscription and computer use
+on a Linux desktop (Chromium, files, LibreOffice) run there; only Mac apps and Apple services need a Mac.
+
+```sh
+git clone https://github.com/SPRTCS/scoops.git && cd scoops/Server
+printf 'COMPOSE_PROFILES=desktop\nAISBOT_DESKTOP_URL=http://desktop:8000\n' > .env   # optional: Linux desktop
+docker compose up -d --build
+docker compose exec -it ais-scoops scoops abo-login claude                           # or: chatgpt
+docker compose exec ais-scoops scoops cloud-link                                     # pairing code for the app
+```
+
+Details, watching the desktop via noVNC and the sandbox: [docs/docker.md](docs/docker.md) (German).
+
 ### Build it from source
 
 <details>
@@ -238,8 +253,8 @@ Around 60k lines of Swift, 25k lines of Python and 30+ test suites for the serve
   language on the server). The steps and the glossary are in [docs/sprache.md](docs/sprache.md).
 - 🧩 **Community templates.** Share your best Scoops as `.scoop` templates: a role, instructions, skills and
   routines. Start from the [examples](docs/vorlagen/) and the [format](docs/vorlagen.md).
-- 🐧 **Linux server.** The server core is plain Python. macOS-specific parts (keychain, macOS VMs, Apple services)
-  would need small adapters.
+- 🐧 **Linux server.** Runs in Docker with a Linux desktop for computer use ([docs/docker.md](docs/docker.md)).
+  Help wanted: a Wayland desktop, more apps in the desktop image, testing on more VPS providers.
 - 🔌 **More connections.** New MCP presets, Composio apps and Apple services.
 
 Have an idea? Open a [discussion](../../discussions) or an [issue](../../issues/new/choose).

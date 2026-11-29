@@ -20,6 +20,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -33,6 +34,7 @@ from .config import PRICES, Usage, anthropic_api_key
 from .db import DATA_DIR, TZ, new_id, now_iso
 from .engine import ExtraTool, mcp_line
 from . import access as access_mod
+from . import thoughts
 from . import workspace
 from . import demo
 from . import i18n
@@ -91,7 +93,18 @@ def sensitive_paths() -> list[str]:
         home / ".ssh", home / ".aws", home / ".netrc", home / ".gnupg", home / ".config", home / ".codex", home / ".claude",
         home / ".claude.json", home / ".t3", home / ".appstoreconnect", home / "Library" / "Keychains",
         home / "Library" / "Application Support" / "AIS Scoops", home / "Documents", home / "Desktop",
-    )]
+    )] + secret_store_paths()
+
+
+def secret_store_paths() -> list[str]:
+    """Verschlüsselter Geheimnis-Speicher (Linux/Docker, secrets_store.py) samt Schlüssel- und Salzdatei. Liegen im
+    Basisordner neben config.json; ohne Sperre könnte eine Aufgabe alle API-Schlüssel entschlüsseln."""
+    try:
+        from . import secrets_store
+        return [str(secrets_store._store_path()), str(secrets_store._key_path()), str(secrets_store._salt_path())]
+    except Exception:  # noqa: BLE001
+        base = DATA_DIR.parent
+        return [str(base / "secrets.enc"), str(base / ".secret-key"), str(base / ".secret-salt")]
 
 
 def server_private_paths() -> list[str]:
@@ -105,7 +118,7 @@ def server_private_paths() -> list[str]:
         home / "Library" / "Application Support" / "AIS Scoops", home / ".appstoreconnect",
         # Abo-Logins der Programme (docs/abos.md): nie lesbar, auch nicht mit „Überall“
         DATA_DIR / "abo", home / ".claude" / ".credentials.json", home / ".codex" / "auth.json",
-    )]
+    )] + secret_store_paths()
 
 
 def read_denies(acc: "access_mod.Access") -> list[str]:
@@ -325,10 +338,21 @@ class Progress:
             self.dirty = True
         self.flush()
 
+    def thought(self, s: str) -> None:
+        """Aktueller Gedanke des Modells (thoughts.py), ersetzt den vorigen."""
+        with self.lock:
+            self.ensure()
+            if not thoughts.put(self.meta, s):
+                return
+            self.dirty = True
+        self.flush()
+
     def update(self, **kw) -> None:
         with self.lock:
             self.ensure()
             self.meta.update(kw)
+            if kw.get("state") not in (None, "running"):
+                thoughts.clear(self.meta)  # Aufgabe zu Ende: Gedanken nicht aufbewahren
             self.meta["task"] = self._task_meta()
             self.dirty = True
 
@@ -441,6 +465,7 @@ class TaskService:
         self.peer_inbox: dict[str, list[tuple[str, str, str]]] = {}
         self.tokens: dict[str, str] = {}
         self.lock = threading.Lock()
+        self._chain_lock = threading.Lock()  # Aufgaben-Ketten: Folgeaufgabe höchstens einmal (v1.5)
         try:  # Codex-Sperre (z. B. Org-Einstellung bei OpenAI) übersteht Neustarts
             self._codex_blocked_until = float(self.db.setting("codex_blocked_until") or 0)
         except (TypeError, ValueError):
@@ -473,8 +498,11 @@ class TaskService:
         keys = ("id", "bot_id", "chat_id", "title", "prompt", "origin", "engine", "model", "state", "cost_usd", "budget_usd",
                 "max_minutes", "result", "error", "created_at", "started_at", "finished_at", "status_message_id", "note",
                 "scheduled_at", "review", "reviewed_at", "archived_at", "model_choice", "updated_at", "routine_id",
-                "billing")
+                "billing", "next_bot_id", "next_prompt", "next_mode", "parent_task_id", "child_task_id")
         d = {k: t.get(k) for k in keys}
+        if t.get("next_bot_id"):
+            nb = self.db.bot_row(t["next_bot_id"])
+            d["next_bot_name"] = nb["name"] if nb else None
         if t.get("routine_id"):
             r = self.db.one("SELECT title FROM routines WHERE id=?", (t["routine_id"],))
             d["routine_title"] = r["title"] if r else None
@@ -491,15 +519,19 @@ class TaskService:
         if t["state"] in NOT_STARTED:
             d["model"] = self._effective_model(t)[0]
         lines: list[str] = []
+        thought = None
         if t.get("status_message_id"):
             r = self.db.one("SELECT meta FROM messages WHERE id=?", (t["status_message_id"],))
             try:
-                lines = (json.loads(r["meta"]) if r else {}).get("lines") or []
+                sm = json.loads(r["meta"]) if r else {}
+                lines, thought = sm.get("lines") or [], sm.get("thought")
             except (TypeError, ValueError):
                 lines = []
         d["steps"] = len(lines)
         if detail:
             d["lines"] = lines
+            if thought:
+                d["thought"] = thought
             items = []
             for fid in d["files"]:
                 r = self.db.file_row(fid)
@@ -593,11 +625,13 @@ class TaskService:
     def start(self, chat_id: str, actor_id: str, title: str, prompt: str, origin: str = "scoop",
               budget_usd: float | None = None, max_minutes: int | None = None, model: str | None = None,
               scheduled_at=None, backlog: bool = False, routine_id: str | None = None, access: dict | None = None,
-              access_by: str = "user") -> dict:
+              access_by: str = "user", next_bot_id: str | None = None, next_prompt: str | None = None,
+              next_mode: str | None = None, parent_task_id: str | None = None) -> dict:
         """Aufgabe anlegen: ohne Termin (oder mit Termin in der Vergangenheit) startet sie sofort, sonst `scheduled`.
         `backlog` = nur sammeln (Spalte „Offen“, state 'open'): startet erst, wenn der Nutzer sie startet oder plant.
         `access` = Bereich nur dieser Aufgabe ({scope, folders}); `access_by` "scoop" = vom Scoop gewählt, dann nie
-        weiter als die Einstellung des Scoops (docs/rechnerzugriff.md)."""
+        weiter als die Einstellung des Scoops (docs/rechnerzugriff.md).
+        `next_bot_id`/`next_prompt`/`next_mode` (v1.5): Aufgaben-Kette („Danach weitergeben an …“)."""
         self._guard(starting=not backlog and scheduled_at is None)
         bot = self.svc.bot_json(actor_id)
         if not bot:
@@ -606,6 +640,7 @@ class TaskService:
             raise TaskError(tx("Der Aufgabenmodus ist für diesen Scoop nicht freigeschaltet."))
         if not str(prompt or "").strip():
             raise TaskError(tx("Der Auftrag fehlt."))
+        nb_id, nb_prompt, nb_mode = self._check_chain(next_bot_id, next_prompt, next_mode)
         choice = self._check_model(model)
         acc_json = self._task_access(actor_id, access, access_by)
         when = None if backlog else parse_when(scheduled_at)
@@ -622,12 +657,13 @@ class TaskService:
         minutes = max(1, min(int(max_minutes or st["task_max_minutes"]), MAX_MINUTES))
         ts = now_iso()
         self.db.q("INSERT INTO tasks(id,bot_id,chat_id,title,prompt,origin,engine,model,state,workdir,budget_usd,max_minutes,"
-                  "created_at,updated_at,scheduled_at,model_choice,routine_id,access) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  "created_at,updated_at,scheduled_at,model_choice,routine_id,access,next_bot_id,next_prompt,next_mode,parent_task_id) "
+                  "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (tid, actor_id, chat_id, title.strip()[:120] or tx("Aufgabe"), prompt.strip(), origin,
                    "openai" if is_openai(effective) else "claude", effective,
                    "open" if backlog else ("scheduled" if when else "queued"),
                    str(workdir), budget, minutes, ts, ts, when.isoformat(timespec="seconds") if when else None, choice,
-                   routine_id, acc_json))
+                   routine_id, acc_json, nb_id, nb_prompt, nb_mode, parent_task_id))
         if backlog:
             self._emit(tid)
         elif when:
@@ -707,15 +743,71 @@ class TaskService:
             return choice, None
         return base, tx("Modell {choice} nicht verfügbar, nutzt {base}", choice=choice, base=base)
 
+    def _check_chain(self, next_bot_id: str | None, next_prompt: str | None,
+                     next_mode: str | None) -> tuple[str | None, str | None, str | None]:
+        bid = str(next_bot_id or "").strip() or None
+        if not bid:
+            return None, None, None
+        if not self.db.bot_row(bid):
+            raise TaskError(tx("Folge-Scoop nicht gefunden"))
+        if not self.enabled_for(bid):  # sonst liefe die Kette später still ins Leere
+            raise TaskError(tx("Der Aufgabenmodus ist für den Folge-Scoop nicht freigeschaltet."))
+        mode = str(next_mode or "after_accept").strip().lower()
+        if mode not in ("after_accept", "immediate"):
+            mode = "after_accept"
+        prompt = str(next_prompt or "").strip()[:4000] or None
+        return bid, prompt, mode
+
+    def _trigger_chain(self, t: dict) -> dict | None:
+        """Startet die konfigurierte Folgeaufgabe einer Aufgaben-Kette (v1.5), höchstens einmal: Prüfen und Setzen
+        von `child_task_id` unter einer eigenen Sperre mit frisch gelesener Zeile (zwei gleichzeitige „Abnehmen“)."""
+        with self._chain_lock:
+            return self._trigger_chain_once(self.row(t["id"]) or t)
+
+    def _trigger_chain_once(self, t: dict) -> dict | None:
+        nb_id = t.get("next_bot_id")
+        if not nb_id or t.get("child_task_id"):
+            return None
+        if not self.db.bot_row(nb_id):
+            return None
+        prev_bot = self.db.bot_row(t["bot_id"])
+        prev_name = prev_bot["name"] if prev_bot else "Scoop"
+        custom = (t.get("next_prompt") or "").strip()
+        result_excerpt = (t.get("result") or "(kein Bericht)")[:6000]
+        file_names = []
+        for fid in json.loads(t.get("files") or "[]"):
+            fr = self.db.file_row(fid)
+            if fr:
+                file_names.append(fr["name"])
+        prompt = (
+            f"Weitergegeben von {prev_name} aus der Aufgabe „{t['title']}“ ({t['id']}):\n\n"
+            + (f"Dein Folgeauftrag: {custom}\n\n" if custom else "Arbeite direkt mit dem Ergebnis weiter.\n\n")
+            + f"Ergebnis der Vorgänger-Aufgabe:\n{result_excerpt}\n"
+            + (f"\nErgebnisdateien: {', '.join(file_names)}\n" if file_names else "")
+        )
+        child_title = tx("Folge: {title}", title=t["title"])[:120]
+        try:
+            child = self.start(nb_id, nb_id, child_title, prompt, origin="chain", parent_task_id=t["id"])
+        except Exception as e:  # noqa: BLE001
+            print("Aufgaben-Kette fehlgeschlagen:", e, flush=True)
+            return None
+        self._set(t, child_task_id=child["id"])
+        return child
+
     def _begin(self, task_id: str) -> None:
         """Aufgabe (frisch angelegt oder geplant und fällig) wirklich starten: Kontext, Statuskarte, Lauf."""
         t = self.row(task_id)
         from .engine_openai import is_openai
+        from . import task_snapshots
         model, hint = self._effective_model(t)
         ctx = self._chat_context(t["chat_id"])
         Path(t["workdir"], RESULT_DIR).mkdir(parents=True, exist_ok=True)
         Path(t["workdir"], "AUFTRAG.md").write_text(
             f"# {t['title']}\n\n{t['prompt']}\n" + (f"\n## Kontext aus dem Chat\n\n{ctx}\n" if ctx else ""))
+        try:
+            task_snapshots.capture_baseline(Path(t["workdir"]))
+        except Exception as e:  # noqa: BLE001
+            print("Aufgaben-Snapshot:", e, flush=True)
         self._set(t, model=model, engine="openai" if is_openai(model) else "claude", state="queued")
         prog = Progress(self.svc, t)
         prog.ensure()
@@ -782,6 +874,14 @@ class TaskService:
             kw["model_choice"] = self._check_model(body.get("model"))
         if "access" in body:
             kw["access"] = self._task_access(t["bot_id"], body.get("access"), "user")
+        if any(k in body for k in ("next_bot_id", "next_prompt", "next_mode")):
+            # Fehlt ein Feld, bleibt der alte Wert; "" oder null leert es (Folgeauftrag "" = Bericht des Vorgängers)
+            nb_id, nb_prompt, nb_mode = self._check_chain(
+                body.get("next_bot_id", t.get("next_bot_id")),
+                body.get("next_prompt", t.get("next_prompt")),
+                body.get("next_mode", t.get("next_mode")),
+            )
+            kw.update(next_bot_id=nb_id, next_prompt=nb_prompt, next_mode=nb_mode)
         if body.get("backlog"):
             kw.update(state="open", scheduled_at=None)
         elif body.get("scheduled_at"):
@@ -805,6 +905,8 @@ class TaskService:
             raise TaskError(tx("Nur offene, geplante oder archivierte Aufgaben lassen sich löschen; erledigte erst archivieren."))
         self.db.q("DELETE FROM tasks WHERE id=? AND state IN ('open','scheduled')", (task_id,))
         shutil.rmtree(t["workdir"], ignore_errors=True)
+        from . import task_snapshots
+        task_snapshots.discard(Path(t["workdir"]))
         self.svc.publish("task.deleted", {"id": task_id})
         return True
 
@@ -838,6 +940,8 @@ class TaskService:
             wd = Path(t["workdir"]).resolve()
             if wd.parent == TASK_DIR.resolve():
                 shutil.rmtree(wd, ignore_errors=True)
+            from . import task_snapshots
+            task_snapshots.discard(Path(t["workdir"]))
             self.svc.publish("task.deleted", {"id": t["id"]})
             n += 1
         return n
@@ -855,10 +959,12 @@ class TaskService:
 
     # -- Abnahme (Board) ---------------------------------------------------------------------------------------------
     def accept(self, task_id: str) -> dict:
-        """„Erledigt“: Zu prüfen → Abgeschlossen."""
+        """„Erledigt“: Zu prüfen → Abgeschlossen. Startet bei Aufgaben-Kette (`after_accept`) automatisch den Folgeschritt."""
         t = self._final(task_id)
         self._set(t, review="done", reviewed_at=now_iso(), archived_at=None)
-        return self.public(t)
+        if t.get("next_bot_id") and not t.get("child_task_id") and (t.get("next_mode") or "after_accept") == "after_accept":
+            self._trigger_chain(t)
+        return self.public(self.row(task_id) or t)
 
     def archive(self, task_id: str) -> dict:
         t = self._final(task_id)
@@ -892,7 +998,7 @@ class TaskService:
         return t
 
     def _emit(self, task_id: str) -> None:
-        """Board live halten (`task.updated`, nur für den Admin; Gäste bekommen das Ereignis nie)."""
+        """Board live halten (`task.updated`; Gäste nur für Aufgaben im Chat eines geteilten Scoops, server.guest_event)."""
         try:
             t = self.row(task_id)
             if t:
@@ -1274,6 +1380,8 @@ class TaskService:
                  "stopped": tx("Aufgabe angehalten: {title} · {cost} $", title=t["title"], cost=f"{cost:.2f}"),
                  "failed": tx("Aufgabe fehlgeschlagen: {title} · {cost} $", title=t["title"], cost=f"{cost:.2f}")}[state]
         self.svc._add(chat_id, "event", event, meta)
+        if state == "done" and t.get("next_bot_id") and t.get("next_mode") == "immediate" and not t.get("child_task_id"):
+            self._trigger_chain(t)
         if prompt:
             self.svc.enqueue(chat_id, actor)
         self.svc._emit_chat(chat_id)
@@ -1660,7 +1768,8 @@ Regeln:
             try:
                 sub = self.svc.claude_abo.run(
                     system=sys_text, messages=[{"role": "user", "content": str(i.get("auftrag") or "")}],
-                    model=SCREEN_MODEL, effort="medium", holder=t["bot_id"], on_line=run.progress.line, cancel=run.cancel,
+                    model=SCREEN_MODEL, effort="medium", holder=t["bot_id"], on_line=run.progress.line,
+                    on_thought=run.progress.thought, cancel=run.cancel,
                     hub=hub, allow_web=False, extra_tools=helper_tools)
                 for m, u in sub.usage.by_model.items():
                     self.db.add_usage(t["bot_id"], m, u)
@@ -1673,7 +1782,8 @@ Regeln:
             system=sys_text,
             messages=[{"role": "user", "content": str(i.get("auftrag") or "")}], model=SCREEN_MODEL, escalation_model=None,
             effort="medium", budget=min(1.0, max(0.1, t["budget_usd"] - (t.get("cost_usd") or 0))), holder=t["bot_id"],
-            on_line=run.progress.line, cancel=run.cancel, hub=hub, extra_tools=helper_tools)
+            on_line=run.progress.line, on_thought=run.progress.thought, cancel=run.cancel, hub=hub,
+            extra_tools=helper_tools)
         sub_usage = {m: u for m, u in sub.usage.by_model.items()}
         _add_usage(run.usage, sub_usage)
         return sub.final_text or f"(keine Antwort, Status {sub.stop_reason})"
@@ -1785,6 +1895,16 @@ Regeln:
         sandbox = {"enabled": True, "autoAllowBashIfSandboxed": False, "allowUnsandboxedCommands": True}
         if network:
             sandbox["network"] = network
+        if linux_sandbox() == "landlock":
+            # Docker ohne User-Namespaces: Die Sandbox von Claude Code (bubblewrap) startet dort nicht. Jeder Bash-Befehl
+            # läuft stattdessen durch die Landlock-Hülle mit denselben Regeln (schreiben im Bereich, Lesesperren).
+            sandbox = {"enabled": False}
+            # Lesbar bleibt nur die Shell-Momentaufnahme, die Claude Code vor jedem Befehl lädt (nicht der Login daneben)
+            snaps = [str(Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "shell-snapshots")]
+            for s in snaps:
+                Path(s).mkdir(parents=True, exist_ok=True)
+            env["CLAUDE_CODE_SHELL_PREFIX"] = landlock_hull(f"claude:{t['id']}", acc.roots(), deny, read=snaps)
+            env["CLAUDE_CODE_SHELL"] = "/bin/zsh"
         opts = ClaudeAgentOptions(
             model=t["model"], cwd=wd, resume=t.get("session_id") or None, setting_sources=[], strict_mcp_config=True,
             system_prompt={"type": "preset", "preset": "claude_code",
@@ -1796,6 +1916,7 @@ Regeln:
                               "CronDelete", "CronList", "RemoteTrigger", "ScheduleWakeup", "PushNotification", "Monitor", "Workflow",
                               "Skill", "SlashCommand"],
             sandbox=sandbox,
+            thinking={"type": "adaptive", "display": "summarized"},  # Gedanken in der Statuskarte (thoughts.py)
             env=env, max_turns=400,
             max_budget_usd=None if abo else max(0.05, t["budget_usd"] - (t.get("cost_usd") or 0)),
             effort=settings()["task_effort"], stderr=lambda s: None,
@@ -1839,6 +1960,8 @@ Regeln:
                     for b in m.content:
                         if isinstance(b, ToolUseBlock):
                             run.progress.line(tool_line(b.name, b.input, tools))
+                        elif type(b).__name__ == "ThinkingBlock" and (getattr(b, "thinking", "") or "").strip():
+                            run.progress.thought(b.thinking)
                     if m.usage and m.message_id:
                         run.msg_usage[m.message_id] = (m.model, m.usage)
                         live: dict = {}
@@ -1980,8 +2103,20 @@ Regeln:
         run.__dict__["_cu_gate"] = gate
         # Codex: Bereich hart über die Sandbox (writable_roots); den Modus setzen Anweisung und freigabe_anfordern um,
         # weil das Codex SDK Befehle nicht einzeln zur Prüfung an den Server gibt (Freigabe-Richtlinie „never“).
+        extra_cfg: dict = {}
+        overrides = self._codex_overrides(acc, abo=abo, cu=gate is not None)
+        if linux_sandbox() == "landlock":
+            # Docker ohne User-Namespaces: Die eigene Sandbox von Codex braucht unter Linux immer bubblewrap (auch im
+            # Landlock-Modus). Codex läuft darum ganz in der Landlock-Hülle (schreiben im Bereich und im eigenen
+            # CODEX_HOME, Zugangsdaten und Server-Daten gesperrt) und innen ohne eigene Sandbox (cx_sandbox unten).
+            from . import abos
+            real = abos.codex_bin()
+            if not real:
+                raise TaskError(tx("Programm nicht gefunden (Server-Runtime unvollständig)"))
+            extra_cfg["codex_bin"] = landlock_hull(f"codex:{t['id']}", acc.roots(), read_denies(acc),
+                                                   rw=[cenv["CODEX_HOME"]], target=real)
         try:
-            cfg = CodexConfig(config_overrides=self._codex_overrides(acc, abo=abo, cu=gate is not None), cwd=wd, env=cenv)
+            cfg = CodexConfig(config_overrides=overrides, cwd=wd, env=cenv, **extra_cfg)
         except Exception:
             if gate is not None:
                 gate.close()
@@ -2034,6 +2169,7 @@ Regeln:
             proc = getattr(codex._client, "_proc", None)
             if proc is not None:
                 self._set(t, pid=proc.pid)
+            cx_sandbox = Sandbox.full_access if "codex_bin" in extra_cfg else Sandbox.workspace_write  # Hülle schützt
             dev = self._system(t, "Du nutzt die Codex-Werkzeuge (Shell, Dateien bearbeiten, Websuche). Die Sandbox lässt "
                                   "nur im Bereich schreiben. Vor riskanten Schritten nach deinem Modus (z. B. git push, "
                                   "Löschen außerhalb des Arbeitsordners) holst du selbst mit freigabe_anfordern eine "
@@ -2041,18 +2177,18 @@ Regeln:
             if gate is not None:
                 from .codex_cu import PROMPT, open_thread
                 dev += "\n\n" + PROMPT.format(user=self.svc.user_name, fallback="bildschirm_aufgabe (Claude-Helfer)")
-                thread = open_thread(codex, t.get("session_id"), model=t["model"], sandbox=Sandbox.workspace_write,
+                thread = open_thread(codex, t.get("session_id"), model=t["model"], sandbox=cx_sandbox,
                                      developer_instructions=dev, cwd=wd)
                 if not t.get("session_id"):
                     self._set(t, session_id=thread.id, billing=run.billing)
             elif t.get("session_id"):
-                thread = codex.thread_resume(t["session_id"], cwd=wd, model=t["model"], sandbox=Sandbox.workspace_write,
+                thread = codex.thread_resume(t["session_id"], cwd=wd, model=t["model"], sandbox=cx_sandbox,
                                              approval_mode=ApprovalMode.deny_all, developer_instructions=dev)
             else:
-                thread = codex.thread_start(model=t["model"], cwd=wd, sandbox=Sandbox.workspace_write,
+                thread = codex.thread_start(model=t["model"], cwd=wd, sandbox=cx_sandbox,
                                             approval_mode=ApprovalMode.deny_all, developer_instructions=dev)
                 self._set(t, session_id=thread.id, billing=run.billing)
-            handle = thread.turn(message, effort="medium")
+            handle = thread.turn(message, effort="medium", summary="auto")
             run.interrupt = lambda: handle.interrupt()
             if run.cancel.is_set():
                 handle.interrupt()
@@ -2100,6 +2236,8 @@ Regeln:
                         gate.item_completed(it)
                     if type(it).__name__ == "AgentMessageThreadItem":
                         final = getattr(it, "text", "") or final
+                    elif type(it).__name__ == "ReasoningThreadItem":
+                        run.progress.thought(thoughts.from_codex_item(it))
             # Codex zählt den Thread insgesamt: Stand nach dem Abschnitt bleibt als Grundlinie
             _add_usage(run.usage, run.query_live)
             run.query_live = {}
@@ -2143,7 +2281,8 @@ Regeln:
             system=system, messages=[{"role": "user", "content": message}], model=t["model"], escalation_model=None,
             effort="medium", work_effort="medium", extra_tools=list(tools.values()), mcp_hub=None,
             budget=max(0.05, t["budget_usd"] - (t.get("cost_usd") or 0)), max_steps=400, holder=t["bot_id"],
-            on_line=run.progress.line, cancel=run.cancel, allow_computer=False, allow_web=True,
+            on_line=run.progress.line, on_thought=run.progress.thought, cancel=run.cancel, allow_computer=False,
+            allow_web=True,
             checkpoint=checkpoint, resume_input=resume, on_usage=on_usage)
         if out.transcript is not None:
             _save_json(state, out.transcript)
@@ -2293,6 +2432,57 @@ def sandbox_profile(wd: Path) -> str:
 """
 
 
+# -- Linux-Sandbox (docs/docker.md) -----------------------------------------------------------------------------------
+_LINUX_SANDBOX: str | None = None
+
+
+def linux_sandbox() -> str:
+    """Welche Sandbox unter Linux greift: "bwrap" (die eigene von Claude Code/Codex; braucht User-Namespaces, die das
+    Standard-Seccomp von Docker verbietet), sonst "landlock" (aisbot/landlock.py, ohne Sonderrechte) oder "" (keine).
+    Auf dem Mac immer "" (dort sandbox-exec). AISBOT_LINUX_SANDBOX erzwingt einen Weg (Tests, Diagnose)."""
+    global _LINUX_SANDBOX
+    if sys.platform != "linux":
+        return ""
+    forced = os.environ.get("AISBOT_LINUX_SANDBOX")
+    if forced in ("bwrap", "landlock", "none"):
+        return "" if forced == "none" else forced
+    if _LINUX_SANDBOX is None:
+        from . import landlock
+        mode = ""
+        if shutil.which("bwrap"):
+            try:
+                r = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-net", "true"],
+                                   capture_output=True, timeout=10)
+                mode = "bwrap" if r.returncode == 0 else ""
+            except Exception:  # noqa: BLE001
+                mode = ""
+        if not mode and landlock.abi() > 0:
+            mode = "landlock"
+        _LINUX_SANDBOX = mode
+        print(f"Linux-Sandbox: {mode or 'keine'}", flush=True)
+    return _LINUX_SANDBOX
+
+
+def landlock_hull(key: str, write: list[str], deny: list[str], rw: list[str] | None = None,
+                  target: str | None = None, read: list[str] | None = None) -> str:
+    """Hüllskript für einen Lauf: setzt Landlock und startet dann `target` mit allen Argumenten (Codex) bzw. ohne
+    `target` den Befehl in der Shell (CLAUDE_CODE_SHELL_PREFIX). Liegt außerhalb der beschreibbaren Ordner, damit ein
+    Befehl seine eigene Sandbox nicht ändern kann."""
+    import shlex
+    from . import landlock
+    d = DATA_DIR / "sandbox"
+    d.mkdir(parents=True, exist_ok=True)
+    name = hashlib.sha256(key.encode()).hexdigest()[:16]
+    prof = landlock.write_profile(str(d / f"{name}.json"), write, deny, rw, read)
+    tail = (["--", target, '"$@"'] if target else ["--shell-prefix", '"$@"'])
+    head = " ".join(shlex.quote(x) for x in landlock.hull_argv(prof, [])[:-1])  # ohne abschließendes "--"
+    script = d / f"{name}{'-codex' if target else ''}.sh"
+    script.write_text("#!/bin/sh\nexec " + head + " " + " ".join(
+        shlex.quote(x) if x != '"$@"' else x for x in tail) + "\n")
+    os.chmod(script, 0o755)
+    return str(script)
+
+
 def workspace_tools(wd: Path, line: Callable[[str], None], acc: "access_mod.Access | None" = None,
                     gate: Callable[..., str | None] | None = None) -> dict[str, ExtraTool]:
     """Arbeitsordner-Werkzeuge der Responses-Schleife. Ohne `acc` wie bisher (nur der Aufgabenordner). Mit `acc`
@@ -2338,6 +2528,15 @@ def workspace_tools(wd: Path, line: Callable[[str], None], acc: "access_mod.Acce
         argv = ["/bin/zsh", "-c", cmd] if unsandboxed else (
             ["/usr/bin/sandbox-exec", "-f", str(prof), "/bin/zsh", "-c", cmd] if acc is None else
             ["/usr/bin/sandbox-exec", *access_mod.sandbox_params_local(), "-f", str(prof), "/bin/zsh", "-c", cmd])
+        if sys.platform == "linux" and not unsandboxed:
+            # Linux/Docker: Landlock statt sandbox-exec (gleiche Regeln: schreiben im Bereich, Zugangsdaten gesperrt)
+            from . import landlock
+            if not landlock.abi():
+                return "Abgelehnt: Auf diesem Linux gibt es keine Sandbox (Landlock ab Kernel 5.13 nötig)."
+            name = hashlib.sha256(str(wd).encode()).hexdigest()[:16]
+            p = landlock.write_profile(str(DATA_DIR / "sandbox" / f"ersatz-{name}.json"), roots,
+                                       sensitive_paths() if acc is None else read_denies(acc))
+            argv = landlock.hull_argv(p, ["/bin/zsh", "-c", cmd])
         try:
             r = subprocess.run(argv, cwd=wd, env=env, capture_output=True, text=True, timeout=300, errors="replace")
         except subprocess.TimeoutExpired:

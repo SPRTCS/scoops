@@ -50,11 +50,7 @@ final class ScoopPhotoCache {
 
     // MARK: Dateien
 
-    #if os(macOS)
-    nonisolated static let appGroup = "MYXQKK3T2Z.com.ais.aisbot"
-    #else
-    nonisolated static let appGroup = "group.com.ais.aisbot"
-    #endif
+    nonisolated static let appGroup = AppGroup.identifier  // iOS group.…, macOS Team-präfixiert (AppGroup)
 
     nonisolated static var folderURL: URL? {
         let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)

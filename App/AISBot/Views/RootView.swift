@@ -104,6 +104,21 @@ struct RootView: View {
         }
         // Scoop-Vorlagen: Vorschau vor dem Import, Export-Vorschau, Datei ins Fenster ziehen (docs/vorlagen.md)
         .modifier(TemplateHost())
+        // App 1.5: Braindump-Blatt (Button neben „Heute“) & kuratierte Vorlagen-Galerie
+        .sheet(isPresented: $store.showBraindump) {
+            BraindumpSheet()
+                .environment(\.theme, theme).environment(store).preferredColorScheme(theme.preferredScheme)
+        }
+        // Gewählte Vorlage erst nach dem Schließen der Galerie als Vorschau öffnen (nie zwei Blätter zugleich)
+        .sheet(isPresented: $store.showTemplateGallery, onDismiss: {
+            if let source = store.pendingGalleryTemplate {
+                store.pendingGalleryTemplate = nil
+                store.presentTemplate(source)
+            }
+        }) {
+            TemplateGalleryView()
+                .environment(\.theme, theme).environment(store).preferredColorScheme(theme.preferredScheme)
+        }
         // Ruhezeiten aus der Befehlspalette (docs/ruhe.md)
         .sheet(isPresented: Binding(get: { store.ruhe.showSheet }, set: { store.ruhe.showSheet = $0 })) {
             QuietHoursSheet()

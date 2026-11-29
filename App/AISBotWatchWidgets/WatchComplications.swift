@@ -33,11 +33,14 @@ extension Color {
     }
 }
 
-/// Avatar als Bild in voller Farbe (auch auf getönten Zifferblättern erkennbar)
+/// Avatar als Bild in voller Farbe (auch auf getönten Zifferblättern erkennbar). Ohne Scoop (Uhr noch nicht verbunden
+/// oder keine Daten) das runde Scoops-Icon statt eines Buchstabens.
 struct ComplicationAvatar: View {
     var image: UIImage?
     var color: Color
     var name: String
+    var appIcon = false
+    var small = false
 
     var body: some View {
         if let image {
@@ -45,6 +48,12 @@ struct ComplicationAvatar: View {
                 .resizable()
                 .widgetAccentedRenderingMode(.fullColor)
                 .aspectRatio(contentMode: .fit)
+        } else if appIcon {
+            Image(small ? "ScoopsIconSmall" : "ScoopsIcon")
+                .resizable()
+                .widgetAccentedRenderingMode(.fullColor)
+                .aspectRatio(contentMode: .fit)
+                .accessibilityHidden(true)
         } else {
             Text(String(name.prefix(1)))
                 .font(.system(.title3, design: .rounded, weight: .bold))
@@ -287,7 +296,7 @@ struct ScoopComplicationView: View {
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
-                ComplicationAvatar(image: entry.avatar, color: color, name: name)
+                ComplicationAvatar(image: entry.avatar, color: color, name: name, appIcon: entry.chat == nil)
                     .padding(3)
             }
             .overlay(alignment: .topTrailing) {
@@ -304,7 +313,7 @@ struct ScoopComplicationView: View {
             .containerBackground(.clear, for: .widget)
             .accessibilityLabel(accessibility)
         case .accessoryCorner:
-            ComplicationAvatar(image: entry.smallAvatar, color: color, name: name)
+            ComplicationAvatar(image: entry.smallAvatar, color: color, name: name, appIcon: entry.chat == nil, small: true)
                 .padding(2)
                 .widgetLabel { Text(unread > 0 ? "\(name) · \(unread)" : name) }
                 .containerBackground(.clear, for: .widget)
@@ -314,7 +323,7 @@ struct ScoopComplicationView: View {
                 .containerBackground(.clear, for: .widget)
         default:
             HStack(spacing: 7) {
-                ComplicationAvatar(image: entry.avatar, color: color, name: name)
+                ComplicationAvatar(image: entry.avatar, color: color, name: name, appIcon: entry.chat == nil)
                     .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
@@ -420,6 +429,7 @@ extension ApprovalsEntry {
 } timeline: {
     ScoopEntry.preview("b_lucy")
     ScoopEntry.preview("b_theo")
+    ScoopEntry(date: .now, chat: nil, avatar: nil)
 }
 
 #Preview("Scoop Ecke", as: .accessoryCorner) {

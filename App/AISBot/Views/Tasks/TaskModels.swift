@@ -33,6 +33,10 @@ nonisolated struct TaskDraft: Encodable, Sendable {
     var backlog: Bool?
     /// v1.29: Bereich am Mac nur für diese Aufgabe (`nil` = wie Scoop)
     var access: TaskAccessChoice? = nil
+    /// v1.5: Aufgaben-Kette („Danach weitergeben an …“)
+    var nextBotId: String? = nil
+    var nextPrompt: String? = nil
+    var nextMode: String? = nil
 }
 
 /// Änderung einer offenen oder geplanten Aufgabe (`PATCH /api/tasks/{id}`). Nur gesetzte Felder werden übertragen.
@@ -47,6 +51,10 @@ nonisolated struct TaskPatch: Encodable, Sendable {
     var backlog: Bool?
     /// v1.29: Bereich ändern; `TaskAccessChoice.sameAsScoop` = wie Scoop
     var access: TaskAccessChoice? = nil
+    /// v1.5: Aufgaben-Kette ändern
+    var nextBotId: String? = nil
+    var nextPrompt: String? = nil
+    var nextMode: String? = nil
 
     static let sameAsScoop = "wie_scoop"
 }

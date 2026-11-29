@@ -333,6 +333,8 @@ nonisolated struct MessageMeta: Codable, Hashable, Sendable {
     var runId: String?
     var state: String?
     var lines: [String]?
+    /// Aktueller Gedanke des Modells während des Laufs (Server 1.42.1): nur der neueste, am Ende entfernt
+    var thought: String?
     var usesComputer: Bool?
     var model: String?
     var costUsd: Double?
@@ -424,6 +426,10 @@ nonisolated struct MessageMeta: Codable, Hashable, Sendable {
     /// Begrüßung des Start-Scoops einer neuen Server-Installation (`meta.welcome`, docs/sprache.md): sprachunabhängiges
     /// Merkmal statt Textvergleich (siehe `OnboardingLogic.isFreshServer`)
     var welcome: Bool?
+    /// App 1.5: Interaktive Antwort-Karte (`kind == "interactive_card"`)
+    var card: InteractiveCard?
+    /// App 1.5: Probelauf-Vorschau (`kind == "dry_run"`)
+    var dryRun: DryRunPreview?
 
     nonisolated struct SecretField: Codable, Hashable, Sendable, Identifiable {
         var key: String
@@ -467,6 +473,7 @@ nonisolated struct MessageMeta: Codable, Hashable, Sendable {
         runId = try? c.decodeIfPresent(String.self, forKey: .runId)
         state = try? c.decodeIfPresent(String.self, forKey: .state)
         lines = try? c.decodeIfPresent([String].self, forKey: .lines)
+        thought = try? c.decodeIfPresent(String.self, forKey: .thought)
         usesComputer = try? c.decodeIfPresent(Bool.self, forKey: .usesComputer)
         model = try? c.decodeIfPresent(String.self, forKey: .model)
         costUsd = try? c.decodeIfPresent(Double.self, forKey: .costUsd)
@@ -514,6 +521,8 @@ nonisolated struct MessageMeta: Codable, Hashable, Sendable {
         mcpServerId = try? c.decodeIfPresent(String.self, forKey: .mcpServerId)
         mcpServerName = try? c.decodeIfPresent(String.self, forKey: .mcpServerName)
         welcome = try? c.decodeIfPresent(Bool.self, forKey: .welcome)
+        card = try? c.decodeIfPresent(InteractiveCard.self, forKey: .card)
+        dryRun = try? c.decodeIfPresent(DryRunPreview.self, forKey: .dryRun)
     }
 }
 
@@ -1469,6 +1478,20 @@ nonisolated struct Health: Codable, Sendable {
     var templates: Int? = nil
     /// Server 1.40: Archiv des Aufgaben-Boards leeren, archivierte einzeln löschen, automatisch nach X Tagen
     var taskArchiveCleanup: Bool? = nil
+    /// App 1.5 (Server 1.5): neue Fähigkeiten
+    var triggers: Bool? = nil
+    var braindump: Bool? = nil
+    var interactiveCards: Bool? = nil
+    var taskChains: Bool? = nil
+    var dryRun: Bool? = nil
+    var taskDiffs: Bool? = nil
+    var knowledge: Bool? = nil
+    var templateGallery: Bool? = nil
+    var privateGuestChats: Bool? = nil
+    /// Arten von Auslösern, die der Server anlegen kann (`webhook`, `folder`; `event` erst mit Ereignisquelle)
+    var triggerKinds: [String]? = nil
+    /// Seite „Nutzung und Verbrauch“ (seit Server 1.31); ab Server 1.5 als Kennung statt Versionsvergleich
+    var usageDetails: Bool? = nil
 }
 
 nonisolated struct Usage: Codable, Sendable {

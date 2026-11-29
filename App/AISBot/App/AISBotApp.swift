@@ -64,7 +64,7 @@ struct AISBotApp: App {
         .handlesExternalEvents(matching: ["*"])
 
         #if os(macOS)
-        Window("Nutzung und Verbrauch", id: UsageView.windowID) {
+        Window("Abos & Nutzung", id: UsageView.windowID) {
             UsageView()
                 .environment(store)
                 .environment(\.theme, store.currentTheme)
@@ -261,7 +261,7 @@ struct AISBotApp: App {
 
 /// Menübefehle und Tastenkürzel. Ablage: ⌘N neuer Scoop, ⇧⌘N neue Gruppe (im Aufgaben-Board: neue Aufgabe), ⌘O Scoop
 /// aus Vorlage. Bearbeiten: ⌘F sucht im sichtbaren Bereich (Chat, Aufgaben-Board, sonst Seitenleiste), ⇧⌘F Scoops und
-/// Nachrichten. Darstellung: ⇧⌘H Heute (nur Mac), ⌘K Befehlspalette, ⌃⌘S Seitenleiste (nur Mac), ⌘I Profil.
+/// Nachrichten. Darstellung: ⇧⌘H Heute (nur Mac), ⇧⌘B Braindump, ⌘K Befehlspalette, ⌃⌘S Seitenleiste (nur Mac), ⌘I Profil.
 /// In Ansichten: ⌘R aktualisiert „Heute“ bzw. die Nutzung, ⌘G/⇧⌘G springen in der Suche im Chat.
 struct AppCommands: Commands {
     let store: AppStore
@@ -280,7 +280,13 @@ struct AppCommands: Commands {
             Button("Neue Gruppe") { store.showCreateGroup = true }
                 .keyboardShortcut(store.showTaskBoard ? nil : KeyboardShortcut("n", modifiers: [.command, .shift]))
                 .disabled(store.phase == .unconfigured || store.bots.count < 2)
-            Button("Scoop aus Vorlage …") { store.templates.showPicker = true }
+            Button("Scoop aus Vorlage …") {
+                if store.supportsTemplateGallery {
+                    store.openTemplateGallery()
+                } else {
+                    store.templates.showPicker = true
+                }
+            }
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(store.phase == .unconfigured || !store.supportsTemplates)
         }
@@ -304,6 +310,9 @@ struct AppCommands: Commands {
                 .keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(!store.today.available)
             #endif
+            Button("Braindump …") { store.showBraindump = true }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+                .disabled(store.phase == .unconfigured || !store.supportsBraindump)
             Button("Befehlspalette …") { store.showCommandPalette.toggle() }
                 .keyboardShortcut("k", modifiers: .command)
                 .disabled(store.phase == .unconfigured)

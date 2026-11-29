@@ -40,8 +40,8 @@ struct LimitsWidgetView: View {
                 Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 20)).foregroundStyle(theme.textTertiary)
                 Text("Noch keine Limits")
                     .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.textPrimary)
-                Text(size == .small ? "In der App unter „Nutzung und Verbrauch“ laden."
-                                    : "Öffne in der App Einstellungen → „Nutzung und Verbrauch“, dann erscheinen hier die Limits deiner KI-Abos.")
+                Text(size == .small ? "In der App unter „Abos & Nutzung“ laden."
+                                    : "Öffne in der App Einstellungen → „Abos & Nutzung“, dann erscheinen hier die Limits deiner KI-Abos.")
                     .font(.system(size: 11.5)).foregroundStyle(theme.textSecondary)
                     .lineLimit(size == .small ? 3 : 2)
             }

@@ -24,8 +24,10 @@ let jwtCache: { kid: string; at: number; jwt: string } | null = null;
 function loadKey(): { key: KeyObject; kid: string; team: string } {
   const raw = process.env.APNS_KEY_P8;
   const kid = process.env.APNS_KEY_ID;
-  const team = process.env.APNS_TEAM_ID || "MYXQKK3T2Z";
-  if (!raw || !kid) throw new Error("APNs-Schlüssel ist nicht eingerichtet (APNS_KEY_P8/APNS_KEY_ID)");
+  const team = process.env.APNS_TEAM_ID;
+  if (!raw || !kid || !team) {
+    throw new Error("APNs-Schlüssel ist nicht eingerichtet (APNS_KEY_P8/APNS_KEY_ID/APNS_TEAM_ID)");
+  }
   if (keyCache?.raw !== raw) {
     let pem = raw.trim();
     if (!pem.includes("PRIVATE KEY")) {

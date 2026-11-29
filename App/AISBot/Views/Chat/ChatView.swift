@@ -130,7 +130,7 @@ struct ChatView: View {
                             // iPhone/iPad: knapp über dem Home-Balken (der sichere Bereich hält den Abstand selbst);
                             // vorher 14 pt zusätzlich, das Feld saß sichtbar zu hoch. Mit Tastatur etwas Luft.
                             #if os(iOS)
-                            .padding(.bottom, store.keyboardVisible ? 8 : 2)
+                            .modifier(KeyboardBottomPadding())
                             #else
                             .padding(.bottom, 14)
                             #endif
@@ -232,15 +232,10 @@ struct ChatView: View {
             guard positioned else { return }
             followNewMessage()
         }
-        .onChange(of: store.keyboardVisible) { _, visible in
-            // Tastatur verkleinert den sichtbaren Bereich. Am Ende hält die Verankerung den Verlauf am Ende; das
-            // Nachrücken ist nur eine Absicherung. Ein hochgescrollter Verlauf bleibt, wo er ist.
-            guard visible, atBottom else { return }
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                if atBottom { position.scrollTo(edge: .bottom) }
-            }
-        }
+        // Tastatur verkleinert den sichtbaren Bereich. Am Ende hält die Verankerung den Verlauf am Ende; das Nachrücken
+        // ist nur eine Absicherung. Ein hochgescrollter Verlauf bleibt, wo er ist. Eigener Modifier: So hängt der
+        // Körper des Chats (samt Verlauf) nicht an `keyboardVisible` und rechnet beim Öffnen der Tastatur nicht neu.
+        .modifier(KeyboardFollow(atBottom: $atBottom, position: $position))
         .onChange(of: store.isTyping(chatID)) { _, typing in
             // Hochgescrollt bzw. im Ausschnitt bleibt der Verlauf stehen
             if typing, positioned, !awayFromEnd, !detached {
@@ -963,17 +958,22 @@ private struct ChatHeaderBar: ViewModifier {
                         }
                         .sharedBackgroundVisibility(.hidden)
                     }
-                    // Suche in diesem Chat (App 1.3): eigener Knopf rechts im Chat-Kopf
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { store.chatFindRequest += 1 } label: {
-                            Label("Im Chat suchen", systemImage: "magnifyingglass")
+                    // Suche in diesem Chat (App 1.3): eigener Knopf rechts im Chat-Kopf. Bei offener Tastatur liegt sie
+                    // mit Neu, Apps verbinden und Aufgaben im Drei-Punkte-Menü (`SystemBarItems`, `chatSearch`).
+                    // iPhone Duo (senkrechte Leiste): Die Suche steckt in der Glas-Gruppe (`DuoActionCluster`)
+                    if !vertical, !(store.keyboardVisible && !actionsInSidebar) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { store.chatFindRequest += 1 } label: {
+                                Label("Im Chat suchen", systemImage: "magnifyingglass")
+                            }
+                            .accessibilityLabel("Im Chat suchen")
                         }
-                        .accessibilityLabel("Im Chat suchen")
                     }
                     // iPhone (Pille in der Mitte): Suche, Aufgaben und ein Drei-Punkte-Menü (Neu, Apps verbinden),
                     // damit neben den Knöpfen Platz für den Namen bleibt
                     SystemBarItems(keyboardVisible: store.keyboardVisible, showActions: !actionsInSidebar,
-                                   collapseActions: !leading)
+                                   collapseActions: !leading, verticalBar: vertical, chatSearch: true,
+                                   narrowBar: vertical && sizeClass == .compact)
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 // Nie eine deckende Leisten-Fläche, auch nicht beim Scrollen (nur der Scroll-Kanten-Effekt)
@@ -1086,6 +1086,32 @@ private struct TranscriptStack<Content: View>: View {
             VStack(spacing: 10) { content }.scrollTargetLayout()
         } else {
             LazyVStack(spacing: 10) { content }.scrollTargetLayout()
+        }
+    }
+}
+
+/// Abstand unter dem Eingabefeld: mit Tastatur etwas Luft. Liest `keyboardVisible` selbst, damit nur dieser kleine
+/// Teil neu rechnet, nicht der ganze Chat.
+private struct KeyboardBottomPadding: ViewModifier {
+    @Environment(AppStore.self) private var store
+    func body(content: Content) -> some View {
+        content.padding(.bottom, store.keyboardVisible ? 8 : 2)
+    }
+}
+
+/// Verlauf am Ende halten, wenn die Tastatur aufgeht (siehe Aufruf in `ChatView`)
+private struct KeyboardFollow: ViewModifier {
+    @Binding var atBottom: Bool
+    @Binding var position: ScrollPosition
+    @Environment(AppStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content.onChange(of: store.keyboardVisible) { _, visible in
+            guard visible, atBottom else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                if atBottom { position.scrollTo(edge: .bottom) }
+            }
         }
     }
 }

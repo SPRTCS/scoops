@@ -41,6 +41,7 @@ from . import chat_edit, suche  # Nachricht bearbeiten und Suche über alle Chat
 from . import today
 from . import i18n  # Sprache pro Person, Übersetzungen (docs/sprache.md)
 from .i18n import N_, tx
+from . import braindump, dry_run, interactive_cards, knowledge, secrets_store, task_snapshots, triggers  # v1.5
 from .usage_limits import Limits
 from .usage_logs import LogScanner
 from .profile import feature, kc
@@ -68,9 +69,7 @@ def _model_param(value) -> str:
 
 
 def _keychain(service: str, account: str) -> str | None:
-    r = subprocess.run(["security", "find-generic-password", "-s", service, "-a", account, "-w"],
-                       capture_output=True, text=True)
-    return r.stdout.strip() or None if r.returncode == 0 else None
+    return secrets_store.get_secret(service, account)
 
 
 def mcp_servers() -> list[dict]:
@@ -194,7 +193,8 @@ events = Hub()
 db = DB()
 i18n.init(db)  # gespeicherte Sprache pro Person (Inhaber, Gäste); vor allem, was Texte erzeugt
 suche.ensure(db)  # Volltext-Index der Nachrichten für GET /api/search (Trigger; einmaliger Aufbau bei Bedarf)
-computer_hub = ComputerHub(os.environ.get("AISBOT_COMPUTER_URL", COMPUTER_URL))  # Bot-Rechner (VM)
+# Bot-Rechner: Armans VM bzw. der Linux-Desktop im Docker (AISBOT_DESKTOP_URL, docs/docker.md)
+computer_hub = ComputerHub(os.environ.get("AISBOT_COMPUTER_URL") or profile.desktop_url() or COMPUTER_URL)
 computers = Computers(db, computer_hub)  # + Scoops-Connect-Rechner
 pusher = Pusher(db, load_config)
 service = BotService(db, computers, events.publish, mcp_servers,
@@ -230,6 +230,10 @@ from .tasks import TaskService, TaskError  # noqa: E402 – Aufgabenmodus (docs/
 
 tasks = TaskService(service, PORT)
 service.tasks = tasks
+knowledge_svc = knowledge.KnowledgeService(db)
+service.knowledge = knowledge_svc
+trigger_svc = triggers.TriggerService(db, service, load_config)
+service.triggers = trigger_svc
 service.codex_abo.port = PORT  # Codex-Chat übers ChatGPT-Abo holt die Werkzeuge über /mcp/abo (docs/abos.md)
 TOKEN = api_token()
 
@@ -401,11 +405,14 @@ BOT_OF = {
     "bot_id": lambda r: r.path_params.get("bot_id"),
     "chat_id": lambda r: r.path_params.get("chat_id"),
     "query": lambda r: r.query_params.get("bot") or r.query_params.get("chat"),
+    # Nachrichten und Dateien privater Gast-Chats (`p_<bot_id>__<user_id>`, v1.5) liefern die interne Chat-ID;
+    # guest_principal lässt sie nur für den Gast gelten, dem der Chat gehört.
     "mid": _row_col("SELECT bot_id FROM messages WHERE id=?", "bot_id", "mid"),
     "fid": _row_col("SELECT chat_id FROM files WHERE id=?", "chat_id", "fid"),
     "mem_id": _row_col("SELECT bot_id FROM memories WHERE id=?", "bot_id", "mem_id"),  # „für alle“ (NULL) → nie
     "rid": _row_col("SELECT bot_id FROM routines WHERE id=?", "bot_id", "rid"),
     "sid": _row_col("SELECT bot_id FROM skills WHERE id=?", "bot_id", "sid"),
+    "task_id": _row_col("SELECT chat_id FROM tasks WHERE id=?", "chat_id", "task_id"),  # Aufgaben in Gruppen → nie
 }
 
 
@@ -413,6 +420,12 @@ def guest_principal(p: Principal, bot_id: str | None, role: str = "read", comput
     """Prüft den Share eines Gasts für einen Scoop (Rolle, Rechner-Stufe). Ohne passenden Share → 403."""
     if p.is_owner:
         return p
+    priv = sharing.parse_private_chat_id(bot_id)
+    if priv:
+        # Privater Gast-Chat: nur der eigene (Benutzer-ID in der Chat-ID), sonst nicht einmal der Scoop
+        if priv[1] != p.user_id:
+            raise HTTPException(403, FORBIDDEN_GUEST)
+        bot_id = priv[0]
     if not bot_id or not bot_id.startswith("b_"):
         raise HTTPException(403, FORBIDDEN_GUEST)
     sh = shares.share(p.user_id, bot_id)
@@ -503,6 +516,10 @@ def scheduler_loop() -> None:
             ruhe_tick()  # abgelaufene Stummschaltungen aufräumen (ruhe.py)
         except Exception as e:  # noqa: BLE001
             print("Ruhe-Fehler:", e, flush=True)
+        try:
+            trigger_svc.poll_folders()  # Ordner-Auslöser prüfen (triggers.py, v1.5)
+        except Exception as e:  # noqa: BLE001
+            print("Auslöser-Fehler:", e, flush=True)
         try:
             cloud.heartbeat_tick()  # alle 60 s, nur wenn mit einem Konto gekoppelt
         except Exception as e:  # noqa: BLE001
@@ -662,6 +679,15 @@ def health():
             "mute": True, "quiet_hours": True, "templates": vorlagen.FORMAT, "images": _images_health(),
             # Board 1.40: Archiv leeren, archivierte einzeln löschen, automatisch nach `task_archive_days`
             "task_archive_cleanup": True,
+            # Seite „Nutzung und Verbrauch“ (seit 1.31): Kennung statt Versionsvergleich (ab Server 1.5 zählt die
+            # Version wie die App, 1.5 < 1.31 numerisch)
+            "usage_details": True,
+            # App 1.5 (Server 1.5): Auslöser, Braindump, interaktive Karten, Aufgaben-Ketten, Probelauf,
+            # Datei-Diffs/Rückgängig, Wissensbasis, Vorlagen-Galerie, private Gast-Chats
+            "triggers": True, "braindump": True, "interactive_cards": True, "task_chains": True,
+            "dry_run": True, "task_diffs": True, "knowledge": True, "template_gallery": True,
+            "private_guest_chats": True,
+            "trigger_kinds": list(triggers.CREATABLE_KINDS),  # `event` erst mit Ereignisquelle (triggers.py)
             # Sprachen (docs/sprache.md): GET/PATCH /api/settings/language, Antworten nach Accept-Language
             "languages": list(i18n.LANGS), "language": i18n.current()}
 
@@ -778,9 +804,18 @@ def guest_bot_view(bot_id: str, sh, b: dict | None = None) -> dict | None:
     b = b or service.bot_json(bot_id)
     if not b:
         return None
+    eff_chat = service.effective_chat_id(bot_id, sh)
+    last_msg = b.get("last_message")
+    if eff_chat != bot_id:
+        last_row = db.one(
+            "SELECT * FROM messages WHERE bot_id=? AND role IN ('user','bot','event','approval') ORDER BY seq DESC LIMIT 1",
+            (eff_chat,),
+        )
+        last_msg = db.msg_dict(last_row) if last_row else None
     out = sharing.guest_bot(b, sh, owner_name=service.user_name, server_name=server_display_name(),
-                            owner_id=cloud.owner_id(), unread=db.guest_unread(sh.user_id, bot_id),
-                            last_message=guest_msg(b.get("last_message"), sh))
+                            owner_id=cloud.owner_id(), unread=db.guest_unread(sh.user_id, eff_chat),
+                            last_message=guest_msg(last_msg, sh))
+    out["chat_mode"] = service.guest_settings(bot_id).get("chat_mode", "shared")
     out["mute"] = ruhe.mute_json(sh.user_id, bot_id)  # Stummschaltung des Gasts, nicht die des Admins
     return out
 
@@ -796,16 +831,43 @@ def _guest_event(typ: str, data: dict, p: Principal):
     def share_for(bot_id):
         return shares.share(p.user_id, bot_id, refresh_on_miss=False) if bot_id else None
 
+    def chat_share(chat_id: str | None):
+        """Prüft Zugriff auf eine Chat-ID inkl. privater Gast-Chats (`p_<bot_id>__<user_id>`, v1.5)."""
+        parsed = sharing.parse_private_chat_id(chat_id)
+        if parsed:
+            bid, uid = parsed
+            return share_for(bid) if uid == p.user_id else None
+        sh = share_for(chat_id)
+        if sh and service.guest_settings(sh.bot_id).get("chat_mode") == "private":
+            return None  # Privater Modus: Admin-/Gruppen-Chat-Nachrichten nie an Gäste leaken
+        return sh
+
     if typ in ("message.created", "message.updated"):
-        sh = share_for(data.get("bot_id"))
+        sh = chat_share(data.get("bot_id"))
         return (typ, guest_msg(data, sh)) if sh else None
     if typ == "message.deleted":  # nach dem Bearbeiten verworfene Antwort (chat_edit.py): nur ID und Chat
-        return (typ, data) if share_for(data.get("bot_id")) else None
+        sh = chat_share(data.get("bot_id"))
+        if not sh:
+            return None
+        d = dict(data)
+        if sharing.parse_private_chat_id(d.get("bot_id")):
+            d["bot_id"] = sh.bot_id
+        return (typ, d)
     if typ == "bot.updated":
         sh = share_for(data.get("id"))
         return (typ, guest_bot_view(sh.bot_id, sh, data)) if sh else None
     if typ == "bot.typing":
-        return (typ, data) if share_for(data.get("chat_id")) else None
+        sh = chat_share(data.get("chat_id"))
+        if not sh:
+            return None
+        d = dict(data)
+        if sharing.parse_private_chat_id(d.get("chat_id")):
+            d["chat_id"] = sh.bot_id
+            d["bot_id"] = sh.bot_id
+        return (typ, d)
+    if typ == "task.updated":  # Board der Gäste (1.41): Aufgaben im Chat eines geteilten Scoops
+        sh = share_for(data.get("chat_id"))
+        return (typ, guest_task(data, sh)) if sh else None
     if typ == "routine.updated":
         sh = share_for(data.get("bot_id"))
         return (typ, data) if sh and sh.allows("edit") else None
@@ -850,6 +912,13 @@ ruhe_tick = ruhe_mod.register(app, ruhe=ruhe, shared=shared, service=service, ev
 vorlagen.register(app, auth=auth, service=service, connections=connections, bot_or_404=bot_or_404, models=MODELS)
 # Sprache pro Person (docs/sprache.md): `GET`/`PATCH /api/settings/language` (Inhaber und Gäste getrennt)
 i18n.register(app, shared=shared, events=events, on_owner_change=lambda: localize_seed())
+# v1.5 Module: Auslöser, Braindump, interaktive Karten, Probelauf, Datei-Diffs/Rückgängig, Wissensbasis
+triggers.register(app, auth=auth, triggers=trigger_svc, bot_or_404=bot_or_404)
+braindump.register(app, auth=auth, service=service, tasks=tasks, offline=OFFLINE)
+interactive_cards.register(app, shared=shared, service=service, guest_msg=guest_msg)
+dry_run.register(app, auth=auth, db=db, service=service, bot_or_404=bot_or_404)
+task_snapshots.register(app, auth=auth, tasks=tasks)
+knowledge.register(app, auth=auth, shared=shared, knowledge=knowledge_svc, bot_or_404=bot_or_404)
 
 
 @app.get("/api/shared/me")
@@ -858,7 +927,8 @@ def shared_me(p: Principal = Depends(shared(via="any"))):
     # Fähigkeiten wie in /api/health (das nur der Inhaber abfragen darf), soweit sie für Gäste gelten (App 1.3):
     # Suche, Bearbeiten, Stummschalten und Ruhezeiten. „Heute“ und Vorlagen gibt es nur für den Inhaber.
     base = {"server_name": server_display_name(), "owner_name": service.user_name, "version": VERSION,
-            "search": True, "message_edit": True, "mute": True, "quiet_hours": True,
+            "search": True, "message_edit": True, "mute": True, "quiet_hours": True, "tasks": True,
+            "interactive_cards": True, "knowledge": True, "private_guest_chats": True,
             "languages": list(i18n.LANGS), "language": i18n.current()}
     if p.is_owner:
         return {"role": "owner", "user_id": cloud.owner_id(), "name": service.user_name, **base, "shares": []}
@@ -997,7 +1067,7 @@ def patch_bot(bot_id: str, body: dict, p: Principal = Depends(shared("edit"))):
         b = bot_or_404(bot_id)
         events.publish("bot.updated", b)
         return guest_bot_view(bot_id, p.share, b)
-    if "guest_tools" in body or "guest_budget" in body:
+    if "guest_tools" in body or "guest_budget" in body or "guest_abo" in body:
         service.set_guest_settings(bot_id, body)
     if "primary" in body:
         old = db.primary_bot()
@@ -1043,8 +1113,9 @@ def get_messages(bot_id: str, before: str | None = None, limit: int = 50, after:
                  p: Principal = Depends(shared("read"))):
     bot_or_404(bot_id)
     limit = max(1, min(limit, 200))
+    eff_chat = bot_id if p.is_owner else service.effective_chat_id(bot_id, p.share)
     # `after` (App 1.3): die nächsten Nachrichten nach dieser, aufsteigend (Verlauf ab einer Fundstelle weiterladen)
-    msgs = suche.after(db, bot_id, after, limit) if after else db.messages(bot_id, before, limit)
+    msgs = suche.after(db, eff_chat, after, limit) if after else db.messages(eff_chat, before, limit)
     return msgs if p.is_owner else [guest_msg(m, p.share) for m in msgs]
 
 
@@ -1066,12 +1137,14 @@ def _post(chat_id: str, body: dict, guest=None):
     # task: Optionen des Aufgaben-Chips im Eingabefeld (1.22) für „/aufgabe …“: {"model": …, "scheduled_at": …}
     opts = body.get("task") if isinstance(body.get("task"), dict) and not guest else None
     return service.post_user_message(chat_id, text, voice=bool(body.get("voice")), file_ids=file_ids, guest=guest,
-                                     reply_to=body.get("reply_to"), task_options=opts)
+                                     reply_to=body.get("reply_to"), task_options=opts,
+                                     client_id=body.get("client_id") if isinstance(body.get("client_id"), str) else None)
 
 
 @app.post("/api/bots/{bot_id}/stop")
 def stop_bot(bot_id: str, p: Principal = Depends(shared("write"))):
-    service.stop(bot_id)
+    # Privater Gast-Chat (v1.5): Gäste halten nur ihren eigenen Lauf an, nie den des Inhabers oder anderer Gäste
+    service.stop(bot_id if p.is_owner else service.effective_chat_id(bot_id, p.share))
     return {"ok": True}
 
 
@@ -1079,7 +1152,8 @@ def stop_bot(bot_id: str, p: Principal = Depends(shared("write"))):
 def read_bot(bot_id: str, p: Principal = Depends(shared("read"))):
     if not p.is_owner:
         bot_or_404(bot_id)
-        db.guest_mark_read(p.user_id, bot_id)  # Lesestatus pro Gast, der des Admins bleibt
+        eff_chat = service.effective_chat_id(bot_id, p.share)
+        db.guest_mark_read(p.user_id, eff_chat)  # Lesestatus pro Gast, der des Admins bleibt
         events.send_user(p.user_id, "bot.updated", guest_bot_view(bot_id, p.share))
         return {"ok": True}
     db.q("UPDATE bots SET unread=0 WHERE id=?", (bot_id,))
@@ -1110,6 +1184,9 @@ def _search_hit(row, snippet: str, marks: list) -> dict:
     """Treffer der Suche: Chat, Nachricht, Rolle, Zeit und Ausschnitt mit markierter Fundstelle."""
     m = db.msg_dict(row)
     meta, chat_id = m["meta"] or {}, m["bot_id"]
+    priv = sharing.parse_private_chat_id(chat_id)
+    if priv:  # privater Gast-Chat: nach außen die bot_id des Scoops (wie sharing.guest_message)
+        chat_id = priv[0]
     group = chat_id.startswith("g_")
     chat = db.group_row(chat_id) if group else db.bot_row(chat_id)
     author_id = meta.get("author_id") or (None if group else chat_id)
@@ -1136,7 +1213,9 @@ def search_messages(q: str = "", limit: int = 30, chat: str | None = None, befor
     else:
         if chat:
             guest_principal(p, chat, "read")  # 403 ohne Share für diesen Scoop
-        chats = [chat] if chat else [s.bot_id for s in shares.for_user(p.user_id)]
+        mine = [s for s in shares.for_user(p.user_id) if not chat or s.bot_id == chat]
+        # Privater Modus (v1.5): nur im eigenen privaten Chat suchen, nie im Hauptchat des Inhabers
+        chats = [service.effective_chat_id(s.bot_id, s) for s in mine]
         roles = suche.GUEST_ROLES
     res = suche.search(db, q, chats=chats, roles=roles, limit=limit, before=before)
     return {"query": q, "hits": [_search_hit(r, s, marks) for r, s, marks in res["rows"]],
@@ -1148,7 +1227,7 @@ def messages_around(chat_id: str, mid: str, before: int = 25, after: int = 25,
                     p: Principal = Depends(shared("read", via="chat_id"))):
     """Ausschnitt des Verlaufs rund um eine Nachricht (Sprung zu einer Fundstelle, die noch nicht geladen ist)."""
     chat_or_404(chat_id)
-    out = suche.around(db, chat_id, mid, before, after)
+    out = suche.around(db, chat_id if p.is_owner else service.effective_chat_id(chat_id, p.share), mid, before, after)
     if out is None:
         raise HTTPException(404, tx("Nachricht nicht gefunden"))
     if not p.is_owner:
@@ -1288,16 +1367,33 @@ def start_task(bot_id: str, body: dict):
         return tasks.start(bot_id, actor, str(body.get("title") or _task_title(prompt)), prompt, origin="user",
                            budget_usd=body.get("budget_usd"), max_minutes=body.get("max_minutes"),
                            model=body.get("model"), scheduled_at=body.get("scheduled_at"),
-                           access=body.get("access") if isinstance(body.get("access"), dict) else None)
+                           access=body.get("access") if isinstance(body.get("access"), dict) else None,
+                           next_bot_id=body.get("next_bot_id"), next_prompt=body.get("next_prompt"),
+                           next_mode=body.get("next_mode"))
     except TaskError as e:
         raise HTTPException(400, str(e)) from e
 
 
-@app.get("/api/tasks", dependencies=[Depends(auth)])
-def all_tasks(limit: int = 30, bot: str | None = None, chat: str | None = None, column: str | None = None):
+def guest_task(t: dict, sh) -> dict:
+    """Aufgabe für einen Gast (geteilter Scoop, nur ansehen, docs/sharing.md): ohne Kosten, Abrechnung und Ordner-
+    Freigaben auf dem Mac des Inhabers; Routinen nur mit Rolle „Bearbeiten“ (wie routine.updated)."""
+    d = {k: v for k, v in t.items() if k not in ("cost_usd", "budget_usd", "billing", "access")}
+    if not (sh and sh.allows("edit")):
+        d.pop("routine_id", None)
+        d.pop("routine_title", None)
+    return d
+
+
+@app.get("/api/tasks")
+def all_tasks(limit: int = 30, bot: str | None = None, chat: str | None = None, column: str | None = None,
+              p: Principal = Depends(shared("read", via="query"))):
     """Board (1.22): alle Aufgaben über alle Scoops, neueste zuerst. `column` = planned,active,review,done,archived
-    (kommagetrennt), `bot` = arbeitender Scoop, `chat` = Chat. Nur der Admin (Gäste: 403)."""
+    (kommagetrennt), `bot` = arbeitender Scoop, `chat` = Chat. Gäste (1.41): nur mit `bot` eines geteilten Scoops,
+    dann die Aufgaben in dessen Chat (ohne Kosten, `guest_task`)."""
     cols = [c.strip() for c in (column or "").split(",") if c.strip()]
+    if not p.is_owner:
+        bid = p.share.bot_id
+        return [guest_task(t, p.share) for t in tasks.list(bid, limit=max(1, min(limit, 500)), columns=cols or None)]
     return tasks.list(chat, limit=max(1, min(limit, 500)), bot_id=bot, columns=cols or None)
 
 
@@ -1320,7 +1416,9 @@ def create_task(body: dict):
         return tasks.start(chat_id, actor, str(body.get("title") or "").strip() or _task_title(prompt), prompt,
                            origin="board", model=body.get("model"), scheduled_at=body.get("scheduled_at"),
                            backlog=bool(body.get("backlog")),
-                           access=body.get("access") if isinstance(body.get("access"), dict) else None)
+                           access=body.get("access") if isinstance(body.get("access"), dict) else None,
+                           next_bot_id=body.get("next_bot_id"), next_prompt=body.get("next_prompt"),
+                           next_mode=body.get("next_mode"))
     except TaskError as e:
         raise HTTPException(400, str(e)) from e
 
@@ -1358,13 +1456,15 @@ def patch_task_settings(body: dict):
     return task_cfg(cfg)
 
 
-@app.get("/api/tasks/{task_id}", dependencies=[Depends(auth)])
-def get_task(task_id: str):
-    """Eine Aufgabe mit Schritt-Verlauf (`lines`) und Ergebnisdateien (`file_items`)."""
+@app.get("/api/tasks/{task_id}")
+def get_task(task_id: str, p: Principal = Depends(shared("read", via="task_id"))):
+    """Eine Aufgabe mit Schritt-Verlauf (`lines`) und Ergebnisdateien (`file_items`). Gäste (1.41): Aufgaben im Chat
+    eines geteilten Scoops, ohne Kosten."""
     t = tasks.row(task_id)
     if not t:
         raise HTTPException(404, tx("Aufgabe nicht gefunden"))
-    return tasks.public(t, detail=True)
+    d = tasks.public(t, detail=True)
+    return d if p.is_owner else guest_task(d, p.share)
 
 
 def _task_call(task_id: str, fn):
@@ -1527,7 +1627,7 @@ def put_reaction(mid: str, body: dict, p: Principal = Depends(shared("write", vi
 
 
 def hub_or_404(node: str | None):
-    if (not node or node == VM_ID) and not feature("vm"):
+    if (not node or node == VM_ID) and not profile.builtin_computer():
         node = computers.default_id()  # ohne VM-Bot-Rechner: „Bot-Rechner“ der App = Standard-Rechner
     hub = computers.get(node or VM_ID)
     if not hub:
@@ -2121,7 +2221,10 @@ def chat_or_404(chat_id: str) -> None:
 @app.get("/api/chats/{chat_id}/files")
 def list_files(chat_id: str, p: Principal = Depends(shared("read", via="chat_id"))):
     chat_or_404(chat_id)
-    return db.files(chat_id)
+    if p.is_owner:
+        return db.files(chat_id)
+    eff = service.effective_chat_id(chat_id, p.share)  # privater Gast-Chat (v1.5): nur eigene Dateien
+    return [{**f, "chat_id": chat_id} for f in db.files(eff)]
 
 
 @app.post("/api/chats/{chat_id}/files")
@@ -2137,7 +2240,11 @@ async def upload_file(chat_id: str, request: Request, name: str = Query(...),
     if mime in (None, "application/octet-stream"):
         import mimetypes
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
-    return db.add_file(chat_id, None, name, data, mime)
+    if p.is_owner:
+        return db.add_file(chat_id, None, name, data, mime)
+    # Privater Gast-Chat (v1.5): Upload landet im eigenen Chat, nicht in der Bibliothek des Inhabers
+    f = db.add_file(service.effective_chat_id(chat_id, p.share), None, name, data, mime)
+    return {**f, "chat_id": chat_id}
 
 
 @app.get("/api/files/{fid}")

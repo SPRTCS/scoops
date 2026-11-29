@@ -287,6 +287,9 @@ def is_secret(path: str, home: str | None = None) -> bool:
         abo = os.path.realpath(str(DATA_DIR / "abo"))
         if real == abo or real.startswith(abo + os.sep):
             return True
+        from .tasks import secret_store_paths  # Geheimnis-Speicher unter Linux/Docker (secrets.enc, .secret-key)
+        if real in {os.path.realpath(x) for x in secret_store_paths()}:
+            return True
     except Exception:  # noqa: BLE001
         pass
     for part in SECRET_PARTS:

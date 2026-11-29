@@ -26,7 +26,8 @@ final class AppStore {
     /// Ruhezeiten (AppStore+Ruhe.swift) und offene Vorlagen-Blätter (AppStore+Templates.swift)
     let ruhe = RuheStore()
     let templates = TemplateStore()
-    var userName: String = "Arman"
+    /// Name des Nutzers vom Server (`health.userName`); leer, bis der Server geantwortet hat
+    var userName: String = ""
 
     // Daten
     /// Eigene Scoops (eigener Server)
@@ -118,8 +119,17 @@ final class AppStore {
     var previewURL: URL?
     /// Vollbild des Bot-Rechners (zentral, z. B. für Startargument `-takeoverdemo`)
     var showScreenViewer = false
-    /// Bildschirmtastatur sichtbar (iOS) – für „Tastatur schließen“ in der Systemleiste
-    var keyboardVisible = false
+    /// Bildschirmtastatur sichtbar (iOS): Eingabefeld hat den Fokus. Steuert den Abstand unter dem Eingabefeld und die
+    /// Systemleiste („…“ und „Tastatur schließen“, `SystemBarItems`).
+    var keyboardVisible = false {
+        didSet {
+            guard keyboardVisible != oldValue else { return }
+            #if DEBUG && os(iOS)
+            HitchLog.shared.install()
+            HitchLog.shared.begin(keyboardVisible ? "focus" : "blur")
+            #endif
+        }
+    }
     /// Dialog „Neuer Bereich“ / „Bereich umbenennen“ (Seitenleiste). `moveChatID`: danach diesen Chat hineinlegen.
     enum SectionPrompt: Equatable {
         case create(moveChatID: String?)
@@ -154,6 +164,11 @@ final class AppStore {
     private(set) var initiative: InitiativeSettings?
     private(set) var vault: [VaultEntry] = []
     var showSettings = false
+    /// App 1.5: Braindump-Blatt (Button neben „Heute“) und kuratierte Vorlagen-Galerie
+    var showBraindump = false
+    var showTemplateGallery = false
+    /// In der Galerie gewählte Vorlage; die Vorschau öffnet sich, sobald die Galerie geschlossen ist
+    @ObservationIgnored var pendingGalleryTemplate: TemplateSource?
     /// Blatt „Deine Server“ (z. B. aus der Fehlermeldung „Anderen Server wählen“)
     var showServerSwitcher = false
     var searchText = ""
@@ -320,6 +335,13 @@ final class AppStore {
         }
         #endif
         taskBoard.service = { [weak self] in self?.service as? TaskBoardService }
+        // Aufgaben geteilter Scoops über die Verbindung zu deren Server (Server 1.41, nur ansehen)
+        taskBoard.sharedSources = { [weak self] in
+            guard let self else { return [] }
+            return self.account.sharedWithMe.compactMap { share in
+                (self.guestConnections[share.serverId]?.service as? TaskBoardService).map { (share.botId, $0) }
+            }
+        }
         taskBoard.onError = { [weak self] error in self?.report(error) }
         taskBoard.supportsArchiveCleanup = { [weak self] in self?.serverHealth?.taskArchiveCleanup == true }
         taskBoard.searchNames = { [weak self] task in
@@ -338,6 +360,8 @@ final class AppStore {
             // (Token-Verbindungen bleiben)
             guard let self else { return }
             self.tearDownGuests()
+            // Offline-Verläufe und Warteschlangen der Konto-Server löschen (eine Token-Verbindung behält ihre)
+            OfflineStore.clearAll(keeping: self.settings.usesAccount ? nil : self.offlineKey)
             guard self.settings.usesAccount else { return }
             self.disconnect()
         }
@@ -440,6 +464,10 @@ final class AppStore {
     nonisolated static let initialLoadTimeout: Double = 25
     /// Beginn des laufenden Verbindungsaufbaus (Wächter beim Zurückkehren in die App)
     @ObservationIgnored private var connectStartedAt: Date?
+    /// Gedrosseltes Speichern des Offline-Caches (`persistOfflineCache`)
+    @ObservationIgnored var offlineSaveTask: Task<Void, Never>?
+    /// Warteschlange wird gerade nachgesendet (nie zweimal gleichzeitig)
+    @ObservationIgnored var isFlushingOutbox = false
 
     /// Zugang für den Server: Sitzungs-JWT bei Konto-Servern, sonst API-Token.
     private func serverAuth(for candidate: ConnectionSettings) -> ServerAuth {
@@ -469,7 +497,7 @@ final class AppStore {
 
     /// Prüft die Verbindung per GET /api/health. Wirft bei Fehler.
     func validate(_ candidate: ConnectionSettings) async throws -> Health {
-        if candidate.isMock { return Health(ok: true, version: "demo", userName: "Arman") }
+        if candidate.isMock { return Health(ok: true, version: "demo", userName: DemoUser.firstName) }
         guard let base = candidate.baseURL else {
             throw APIError(status: 0, message: String(localized: "Die Server-Adresse ist ungültig."))
         }
@@ -531,6 +559,9 @@ final class AppStore {
             }
             guard generation == connectGeneration else { return }
             phase = .online
+            rehydrateChatOutbox()
+            persistOfflineCache()
+            Task { await self.flushChatOutbox() }
             Task { await self.refreshLimitsWidget() }  // Widget „Abo-Limits“ (Server 1.31)
             Task { await self.loadQuietHours() }  // Ruhezeiten (App 1.3), auch für lokale Mitteilungen
             // Sprache der App als Sprache des Inhabers speichern (docs/sprache.md), damit Mitteilungen, Routinen und
@@ -538,6 +569,12 @@ final class AppStore {
             if let lang = svc as? LanguageService { Task { await lang.adoptAppLanguage() } }
         } catch {
             guard generation == connectGeneration else { return }
+            // Offline-Cache nur ohne Verbindung zeigen; lehnt der Server die Anmeldung ab, gilt er nicht mehr
+            if OfflineStore.isTransportError(error) {
+                restoreOfflineCacheIfEmpty()
+            } else if OfflineStore.isAuthError(error) {
+                clearOfflineData(server: OfflineStore.key(for: candidate))
+            }
             #if DEBUG
             let elapsed = connectStartedAt.map { String(format: "%.1f s", Date().timeIntervalSince($0)) } ?? "?"
             print("[Verbindung] \(candidate.baseURL?.absoluteString ?? "?") fehlgeschlagen nach \(elapsed): \(error)")
@@ -690,6 +727,8 @@ final class AppStore {
     func disconnect() {
         // Laufenden Aufbau verwerfen, damit er den Zustand danach nicht mehr setzt
         connectGeneration += 1
+        // Getrennt: Verläufe und wartende Nachrichten dieses Servers bleiben nicht auf dem Gerät
+        clearOfflineData(server: offlineKey)
         connectStartedAt = nil
         service?.disconnectEvents()
         service = nil
@@ -745,16 +784,18 @@ final class AppStore {
                 AppleDeviceAgent.shared.socketConnected()
             }
             if hadConnection {
-                // Nach Neuverbindung offene Listen nachladen.
+                // Nach Neuverbindung offene Listen nachladen, danach die Warteschlange nachsenden.
                 Task {
                     try? await reloadAll()
                     if phase != .online { phase = .online }
+                    await flushChatOutbox()
                     await PushManager.shared.syncWithServer()
                 }
             } else if phase != .online {
                 Task {
                     try? await reloadAll()
                     phase = .online
+                    await flushChatOutbox()
                     await PushManager.shared.syncWithServer()
                 }
             }
@@ -805,6 +846,8 @@ final class AppStore {
     }
 
     private var connectGeneration = 0
+    /// Nummer des laufenden Verbindungsaufbaus (für die Warteschlange: bricht beim Neuverbinden ab)
+    var currentConnectGeneration: Int { connectGeneration }
 
     /// „Neu versuchen“: Verbindung komplett neu aufbauen (alter Dienst und Live-Kanal werden beendet).
     func retry() async {
@@ -1375,19 +1418,24 @@ final class AppStore {
         guard let service = service(for: chatID), !detachedChats.contains(chatID) else { return }
         do {
             let page = try await service.messages(chatID: chatID, before: nil, limit: Self.pageSize).map(localized)
-            if let existing = messages[chatID], !existing.isEmpty, let firstNew = page.first {
+            let pageIDs = Set(page.map(\.id))
+            // Noch nicht gesendete Blasen (wird gesendet, Warteschlange) bleiben immer stehen
+            let unsent = (messages[chatID] ?? []).filter { $0.localState != nil && !pageIDs.contains($0.id) }
+            let sent = (messages[chatID] ?? []).filter { $0.localState == nil }
+            if !sent.isEmpty, let firstNew = page.first {
                 // Ältere, bereits geladene Nachrichten behalten
-                let pageIDs = Set(page.map(\.id))
-                let older = existing.filter { $0.createdAt < firstNew.createdAt && !pageIDs.contains($0.id) }
-                messages[chatID] = older + page
+                let older = sent.filter { $0.createdAt < firstNew.createdAt && !pageIDs.contains($0.id) }
+                messages[chatID] = older + page + unsent
             } else {
-                messages[chatID] = page
+                messages[chatID] = page + unsent
                 hasMoreHistory[chatID] = page.count >= Self.pageSize
             }
+            if !isGuestChat(chatID) { rehydrateChatOutbox(chatID: chatID) }
             // Dateikarten und Anhänge brauchen die Bibliothek
             if files[chatID] == nil, page.contains(where: { $0.meta.fileId != nil || !($0.meta.fileIds ?? []).isEmpty }) {
                 await loadFiles(chatID: chatID)
             }
+            if !isGuestChat(chatID) { persistOfflineCache() }
         } catch {
             if messages[chatID] == nil { messages[chatID] = [] }
             report(error)
@@ -1422,6 +1470,7 @@ final class AppStore {
               replyTo: ReplyRef? = nil, taskOptions: TaskOptions? = nil) async -> Message? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard service(for: chatID) != nil, !trimmed.isEmpty || !fileIDs.isEmpty else { return nil }
+        stopRequested[chatID] = nil  // neue Nachricht: ein früherer Stopp gilt nicht für den nächsten Lauf
         // Ausschnitt eines älteren Verlaufs: erst zurück ans Ende, die neue Nachricht gehört dorthin
         if detachedChats.contains(chatID) { await returnToLatest(chatID) }
         // Eigene Nachricht im geteilten Chat: Absender gleich mitgeben (rechts, ohne Namen)
@@ -1449,32 +1498,90 @@ final class AppStore {
         Task { await deliver(m) }
     }
 
+    /// Ergebnis einer Zustellung (für die Warteschlange)
+    enum DeliveryOutcome { case sent(Message), noConnection, rejected }
+
     private func deliver(_ local: Message) async -> Message? {
-        guard let service = service(for: local.chatId) else { return nil }
+        if case .sent(let m) = await deliver(local, server: isGuestChat(local.chatId) ? "" : offlineKey) { return m }
+        return nil
+    }
+
+    /// Stellt eine Nachricht zu. `server` ist beim Absenden festgehalten (Warteschlange gehört zu diesem Server,
+    /// auch wenn inzwischen gewechselt wurde). In die Warteschlange kommt sie nur ohne Verbindung (URLError,
+    /// Status 0); hat der Server geantwortet (HTTP-Fehler), wird sie nie automatisch erneut gesendet.
+    private func deliver(_ local: Message, server: String) async -> DeliveryOutcome {
+        guard let service = service(for: local.chatId) else {
+            markFailed(local)
+            queueOfflineMessage(local, server: server)
+            return .noConnection
+        }
+        // `client_id`: Kennung der lokalen Blase (Server ignorieren unbekannte Felder; erlaubt Erkennen von Doppeln)
         let out = OutgoingMessage(text: local.text, voice: local.meta.voice, fileIds: local.meta.fileIds,
-                                  replyTo: local.meta.replyTo?.id, task: local.meta.taskOptions)
+                                  replyTo: local.meta.replyTo?.id, task: local.meta.taskOptions,
+                                  clientId: local.id)
         do {
             let m = try await service.send(chatID: local.chatId, message: out)
             messages[local.chatId]?.removeAll { $0.id == local.id }
+            removeFromChatOutbox(id: local.id, server: server)
             upsert(m)
             updateChatSummary(m, countUnread: false)
-            return m
+            if !isGuestChat(local.chatId) { persistOfflineCache() }
+            return .sent(m)
         } catch {
-            var failed = local
-            failed.localState = .failed
-            replaceLocal(failed)
+            markFailed(local)
             report(error)
-            return nil
+            if OfflineStore.isTransportError(error) {
+                queueOfflineMessage(local, server: server)
+                return .noConnection
+            }
+            // Der Server hat geantwortet (4xx/5xx): nicht automatisch erneut senden, „Erneut senden“ bleibt
+            removeFromChatOutbox(id: local.id, server: server)
+            return .rejected
         }
     }
+
+    private func markFailed(_ local: Message) {
+        var failed = local
+        failed.localState = .failed
+        replaceLocal(failed)
+    }
+
+    /// Übernimmt einen gespeicherten Offline-Stand in den Speicher (`OfflineCache`).
+    func applyCachedSnapshot(_ snap: OfflineCache.Snapshot) {
+        if bots.isEmpty { bots = snap.bots }
+        if groups.isEmpty { groups = snap.groups }
+        for (cid, list) in snap.messages where messages[cid] == nil {
+            messages[cid] = list
+        }
+    }
+
+    /// Versucht eine in der Offline-Warteschlange abgelegte Nachricht zuzustellen (`ChatOutbox`).
+    func deliverQueuedMessage(_ local: Message, server: String) async -> DeliveryOutcome {
+        await deliver(local, server: server)
+    }
+
+    func replaceLocalMessage(_ m: Message) { replaceLocal(m) }
 
     private func replaceLocal(_ m: Message) {
         guard let idx = messages[m.chatId]?.firstIndex(where: { $0.id == m.id }) else { return }
         messages[m.chatId]?[idx] = m
     }
 
+    /// Stopp-Knopf gedrückt (Zeitpunkt je Chat): Bis der Lauf wirklich endet, zeigt die App „Wird gestoppt …“.
+    private(set) var stopRequested: [String: Date] = [:]
+
+    /// Wird der Lauf in diesem Chat gerade gestoppt? (höchstens 3 Minuten lang, dann wieder „Arbeitet …“)
+    func isStopping(_ chatID: String) -> Bool {
+        guard let at = stopRequested[chatID], isBusy(chatID) else { return false }
+        return Date().timeIntervalSince(at) < 180
+    }
+
     func stop(chatID: String) async {
-        do { try await service(for: chatID)?.stop(chatID: chatID) } catch { report(error) }
+        stopRequested[chatID] = Date()
+        do { try await service(for: chatID)?.stop(chatID: chatID) } catch {
+            stopRequested[chatID] = nil
+            report(error)
+        }
     }
 
     /// Hintergrund-Aufgabe anhalten (Knopf auf der Aufgaben-Karte)
@@ -1924,9 +2031,11 @@ final class AppStore {
 
     // MARK: - Genaue Spracherkennung (Server, v1.2)
 
-    /// Schreibhilfe für die Erkennung: Namen der Scoops und häufige Begriffe.
+    /// Schreibhilfe für die Erkennung: Namen der Scoops und Gruppen, der eigene Name und der App-Name.
     var transcriptionPrompt: String {
-        (bots.map(\.name) + groups.map(\.name) + ["Arman", "MLP", "AIS"]).joined(separator: ", ")
+        (bots.map(\.name) + groups.map(\.name) + [userName, "Scoops"])
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
     }
 
     // MARK: - Live-Sprechmodus (v1.13)
@@ -1969,7 +2078,7 @@ final class AppStore {
         else { return nil }
         defer { try? FileManager.default.removeItem(at: file) }
         do {
-            let text = try await service.transcribe(audio: data, name: "diktat.m4a", language: AppLanguage.code,
+            let text = try await service.transcribe(audio: data, name: "diktat.m4a", language: DictationLanguage.current.code,
                                                     prompt: transcriptionPrompt, timeout: timeout)
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return t.isEmpty ? nil : t

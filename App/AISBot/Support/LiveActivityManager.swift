@@ -127,7 +127,7 @@ final class LiveActivityManager {
         }
 
         Self.keepNewestOnly()
-        let busy = snapshot.bots.filter(\.busy)
+        let busy = snapshot.ownBots.filter(\.busy)  // Live-Aktivität nur für eigene Scoops (Pushes kommen vom eigenen Server)
         let current = Self.currentActivity()
 
         if busy.isEmpty {
@@ -177,7 +177,7 @@ final class LiveActivityManager {
         let now = Date()
         let previous = Dictionary((old?.scoops ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var scoops: [Entry] = []
-        for bot in snapshot.bots where bot.busy {
+        for bot in snapshot.ownBots where bot.busy {
             let before = previous[bot.id]
             let startedAt = bot.runStartedAt ?? (before?.isRunning == true ? before!.startedAt : now)
             scoops.append(Entry(id: bot.id, name: bot.name, label: bot.label, mascot: bot.mascot, state: "running",

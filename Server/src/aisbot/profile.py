@@ -80,6 +80,21 @@ def feature(name: str, cfg: dict | None = None) -> bool:
     return is_personal(cfg)
 
 
+def desktop_url() -> str | None:
+    """Linux-Desktop als eingebauter Rechner (Docker-Dienst `desktop`, docs/docker.md): Adresse seines
+    Cua-Computer-Servers, z. B. http://desktop:8000. Gesetzt über AISBOT_DESKTOP_URL."""
+    return (os.environ.get("AISBOT_DESKTOP_URL") or "").strip() or None
+
+
+def linux_desktop() -> bool:
+    return desktop_url() is not None
+
+
+def builtin_computer(cfg: dict | None = None) -> bool:
+    """Gibt es einen eingebauten Rechner `vm`? Armans Lume-VM (Funktion „vm“) oder ein Linux-Desktop im Docker."""
+    return feature("vm", cfg) or linux_desktop()
+
+
 def active_features(cfg: dict | None = None) -> frozenset:
     cfg = _read_config() if cfg is None else cfg
     return frozenset(f for f in PERSONAL_FEATURES if feature(f, cfg))
@@ -91,10 +106,9 @@ def kc(name: str) -> str:
 
 
 def keychain_get(service: str, account: str) -> str | None:
-    """Liest einen Eintrag aus dem Schlüsselbund des angemeldeten Nutzers (None, wenn er fehlt)."""
-    r = subprocess.run(["security", "find-generic-password", "-s", service, "-a", account, "-w"],
-                       capture_output=True, text=True)
-    return (r.stdout.strip() or None) if r.returncode == 0 else None
+    """Liest einen Eintrag aus dem Geheimnis-Speicher (macOS-Schlüsselbund oder Linux/Docker-Datei)."""
+    from . import secrets_store
+    return secrets_store.get_secret(service, account)
 
 
 def user_name(cfg: dict | None = None) -> str:

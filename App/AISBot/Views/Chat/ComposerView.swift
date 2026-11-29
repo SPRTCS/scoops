@@ -23,6 +23,7 @@ struct ComposerView: View {
     @State private var showPlus = false
     @State private var dictation = Dictation()
     @State private var dictationBase = ""
+    @AppStorage(DictationLanguage.key) private var dictationLanguage = DictationLanguage.automatic
     /// Server-Erkennung läuft („Wird genau erkannt …“)
     @State private var refining = false
     /// Mit ↑/↓ gewählter Vorschlag der @-Liste (startet beim ersten Treffer)
@@ -75,6 +76,9 @@ struct ComposerView: View {
         // „Erneut senden …“ aus dem Kontextmenü: Text steht im Feld, Tastatur zeigen
         .onChange(of: store.composerFocusRequest) { focused = true }
         #endif
+        #if DEBUG && os(iOS)
+        .onAppear { HitchLog.startLoop(store: store) }
+        #endif
         // Antwort gewählt (Wischen, Kontextmenü): Eingabefeld fokussieren, auch auf dem iPhone
         .onChange(of: replyTo?.id) { _, id in if id != nil { focused = true } }
         .photosPicker(isPresented: $showPhotos, selection: $photoItems, maxSelectionCount: 6, matching: .images)
@@ -108,7 +112,7 @@ struct ComposerView: View {
         }
         #if os(iOS)
         // Fokus im Eingabefeld = Bildschirmtastatur sichtbar → „Tastatur schließen“ in der Systemleiste
-        .onChange(of: focused) { _, isFocused in store.keyboardVisible = isFocused }
+        .onChange(of: focused) { _, isFocused in store.setKeyboardVisible(isFocused) }
         #endif
     }
 
@@ -274,6 +278,17 @@ struct ComposerView: View {
                 .accessibilityLabel(editing == nil ? "Senden" : "Änderung senden")
         } else if hasContent && attachments.isUploading {
             ProgressView().controlSize(.small).frame(width: 30, height: 30)
+        } else if busy && store.isStopping(chatID) {
+            // Stopp angefragt, der Lauf endet aber erst, wenn der Scoop reagiert
+            ProgressView()
+                .controlSize(.small)
+                .tint(theme.sendButtonIcon)
+                .scaledFrame(30)
+                .background(theme.sendButton.opacity(0.55), in: Circle())
+                .help("Wird gestoppt …")
+                .accessibilityElement()
+                .accessibilityLabel("Wird gestoppt")
+                .transition(.scale.combined(with: .opacity))
         } else if busy {
             roundButton("stop.fill", fill: theme.sendButton, icon: theme.sendButtonIcon, help: "Stoppen") {
                 Task { await store.stop(chatID: chatID) }
@@ -281,16 +296,27 @@ struct ComposerView: View {
             .accessibilityLabel("Stoppen")
         } else {
             HStack(spacing: 4) {
-                Button { startDictation() } label: {
+                // Tippen diktiert, langer Druck wählt die Diktiersprache
+                Menu {
+                    Picker("Diktiersprache", selection: $dictationLanguage) {
+                        ForEach(DictationLanguage.allCases) { Text($0.title).tag($0) }
+                    }
+                } label: {
                     Image(systemName: "mic")
                         .appFont(15, weight: .medium)
                         .foregroundStyle(theme.textSecondary)
                         .scaledFrame(30)
                         .contentShape(Circle())
+                } primaryAction: {
+                    startDictation()
                 }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
                 .buttonStyle(.plain)
-                .help("Diktieren")
+                .fixedSize()
+                .help("Diktieren (gedrückt halten für die Sprache)")
                 .accessibilityLabel("Diktieren")
+                .accessibilityValue(dictationLanguage.title)
                 if !isGroup {
                     roundButton("waveform", fill: theme.sendButton, icon: theme.sendButtonIcon, help: "Sprachmodus") {
                         dictation.stop()

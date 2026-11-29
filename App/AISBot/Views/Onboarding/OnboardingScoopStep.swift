@@ -186,7 +186,7 @@ struct OnboardingScoopStep: View {
     private var namePage: some View {
         VStack(spacing: 18) {
             OnboardingTitle(title: "Wie soll dein Scoop heißen?",
-                            text: "Pip ist schon da und hilft dir beim Start. Jetzt gestaltest du deinen ganz eigenen Scoop.")
+                            text: "Er wird dein Haupt-Scoop und behält für dich den Überblick.")
             TextField("Name deines Scoops", text: draft.name)
                 .font(.system(.title3, design: .rounded, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -344,11 +344,19 @@ struct OnboardingScoopStep: View {
         let character = d.character.trimmingCharacters(in: .whitespacesAndNewlines)
         var mascot = d.mascot
         mascot.photo = nil
+        // Frischer Server: Der automatisch angelegte Start-Scoop (Pip, noch ohne Unterhaltung) weicht dem eigenen.
+        // Der eigene wird Haupt-Scoop, danach gibt es nur ihn.
+        let seed = OnboardingLogic.isFreshServer(bots: store.bots, groupCount: store.groups.count)
+            ? store.bots.first : nil
         // Modell: Standard des Servers (OpenAI-only-Server nutzen dann GPT)
         let bot = await store.createBot(BotDraft(name: name, label: purpose?.label, mascot: mascot,
                                                  character: character.isEmpty ? nil : character, model: nil))
+        guard let bot else { creating = false; return }
+        if let seed, seed.id != bot.id {
+            await store.setPrimary(bot.id, true)
+            await store.deleteBot(seed.id)
+        }
         creating = false
-        guard let bot else { return }
         store.onboarding.firstBotID = bot.id
         store.onboarding.advance()
     }

@@ -1,0 +1,62 @@
+# AIS Scoops Server unter Linux/Docker (docs/docker.md)
+#
+#   docker compose up -d --build                       nur der Server
+#   docker compose --profile desktop up -d --build     Server + Linux-Desktop für Computer Use
+#
+# Für den Desktop dauerhaft: in einer Datei `.env` neben dieser Datei
+#   COMPOSE_PROFILES=desktop
+#   AISBOT_DESKTOP_URL=http://desktop:8000
+services:
+  ais-scoops:
+    build: .
+    image: ais-scoops-server:1.5
+    container_name: ais-scoops-server
+    restart: unless-stopped
+    ports:
+      # Standard: nur auf diesem Rechner erreichbar (127.0.0.1). Für Zugriff von außen bewusst freigeben, z. B.
+      # "8787:8787" (alle Schnittstellen) oder "192.168.1.20:8787:8787" (eine Adresse) – besser hinter einem
+      # Reverse-Proxy mit HTTPS oder über Tailscale (docs/docker.md).
+      - "127.0.0.1:8787:8787"
+    environment:
+      AISBOT_HOME: /data
+      AISBOT_HOST: 0.0.0.0
+      AISBOT_PORT: "8787"
+      AISBOT_EDITION: standard
+      AISBOT_SECRETS_BACKEND: file
+      # Linux-Desktop als Rechner der Scoops (Dienst `desktop` unten); leer = ohne Computer Use
+      AISBOT_DESKTOP_URL: ${AISBOT_DESKTOP_URL:-}
+      # Optional: feste Verschlüsselungs-Passphrase für /data/secrets.enc
+      # AISBOT_SECRET_KEY: ""
+      # Optional: direkte API-Schlüssel (alternativ per App/Setup speichern oder per Abo: `scoops abo-login`)
+      # ANTHROPIC_API_KEY: ""
+      # OPENAI_API_KEY: ""
+      # COMPOSIO_API_KEY: ""
+    volumes:
+      - scoops-data:/data
+
+  desktop:
+    profiles: ["desktop"]
+    build:
+      context: ./desktop
+      args:
+        WITH_OFFICE: "1"  # "0" = ohne LibreOffice (Image rund 600 MB kleiner)
+    image: ais-scoops-desktop:1.5
+    container_name: ais-scoops-desktop
+    restart: unless-stopped
+    shm_size: "1gb"  # Chromium braucht mehr als die 64 MB Standard
+    environment:
+      SCREEN_WIDTH: "1440"
+      SCREEN_HEIGHT: "900"
+      TZ: Europe/Berlin
+      # Passwort für das Zuschauen per noVNC (empfohlen, sobald Port 6080 von außen erreichbar ist)
+      VNC_PASSWORD: ${VNC_PASSWORD:-}
+    ports:
+      # Zuschauen im Browser: http://127.0.0.1:6080/vnc.html (auf dem VPS per SSH-Tunnel: ssh -L 6080:127.0.0.1:6080 …).
+      # Der Computer-Server (Port 8000) ist absichtlich nur im Docker-Netz erreichbar: Er hat keine Anmeldung.
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - desktop-home:/home/scoop
+
+volumes:
+  scoops-data:
+  desktop-home:

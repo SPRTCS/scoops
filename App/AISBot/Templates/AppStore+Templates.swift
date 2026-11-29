@@ -242,12 +242,18 @@ struct TemplatePickerButton: View {
     @State private var picking = false
 
     var body: some View {
-        Button { picking = true } label: {
+        Button {
+            if store.supportsTemplateGallery {
+                store.openTemplateGallery()
+            } else {
+                picking = true
+            }
+        } label: {
             Label("Aus Vorlage …", systemImage: "square.and.arrow.down").lineLimit(1).fixedSize()
         }
         .buttonStyle(PillButtonStyle(kind: .secondary))
-        .help("Scoop aus einer Vorlagen-Datei (.scoop) anlegen")
-        .accessibilityHint("Öffnet die Dateiauswahl für eine Scoop-Vorlage")
+        .help("Scoop aus der Vorlagen-Galerie oder einer .scoop-Datei anlegen")
+        .accessibilityHint("Öffnet die Vorlagen-Galerie oder Dateiauswahl für eine Scoop-Vorlage")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.scoopTemplate, .json]) { result in
             if case .success(let url) = result { TemplatePicker.open(url, store: store) }
         }

@@ -100,9 +100,9 @@ extension MockService: TemplateService {
                                      character: bot.character, model: bot.model, skills: own, routines: routines,
                                      requires: MockTemplates.requirements(in: texts.joined(separator: "\n")))
         var warnings: [TemplateExport.Warning] = []
-        if texts.contains(where: { $0.contains("Arman") }) {
+        if texts.contains(where: { $0.contains(DemoUser.firstName) }) {
             warnings.append(.init(where: demoText("Charakter und Anweisungen", en: "Personality and instructions"),
-                                  text: demoText("Die Texte enthalten den Namen „Arman“.", en: "The text includes the name “Arman.”")))
+                                  text: demoText("Die Texte enthalten den Namen „\(DemoUser.firstName)“.", en: "The text includes the name “\(DemoUser.firstName).”")))
         }
         let photo = demoAvatar(botID).map { ScoopTemplate.Appearance.Photo(mime: "image/jpeg", data: $0.base64EncodedString()) }
         return TemplateExport(template: template,

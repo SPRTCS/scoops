@@ -91,6 +91,21 @@ Die ausführliche Anleitung steht in [docs/installation.md](docs/installation.md
 [docs/installation-mit-ki.md](docs/installation-mit-ki.md). Er führt dich Schritt für Schritt durch App, Server-App,
 KI-Zugang, Composio und Tailscale.
 
+### Kein Mac? Unter Linux mit Docker
+
+Ein Linux-VPS geht auch (4 GB RAM für Computer Use). Chats, Aufgaben, Routinen, dein KI-Abo und Computer Use auf
+einem Linux-Desktop (Chromium, Dateien, LibreOffice) laufen dort; nur Mac-Programme und Apple-Dienste brauchen einen Mac.
+
+```sh
+git clone https://github.com/SPRTCS/scoops.git && cd scoops/Server
+printf 'COMPOSE_PROFILES=desktop\nAISBOT_DESKTOP_URL=http://desktop:8000\n' > .env   # optional: Linux-Desktop
+docker compose up -d --build
+docker compose exec -it ais-scoops scoops abo-login claude                           # oder: chatgpt
+docker compose exec ais-scoops scoops cloud-link                                     # Kopplungscode für die App
+```
+
+Details, Zuschauen per noVNC und Sandbox: [docs/docker.md](docs/docker.md).
+
 ### Selbst bauen
 
 ```sh
@@ -138,7 +153,7 @@ flowchart LR
 Jeder Beitrag hilft: Fehlerberichte, Doku, Übersetzungen und Funktionen. Los geht es in
 [CONTRIBUTING.md](CONTRIBUTING.md). Besonders gesucht: **englische Fassungen der Doku**, **weitere Sprachen**
 (Anleitung und Glossar in [docs/sprache.md](docs/sprache.md)), **Vorlagen aus der Community**
-([Beispiele](docs/vorlagen/)), ein **Linux-Server** und **weitere Verbindungen**. Sicherheitslücken bitte nicht
+([Beispiele](docs/vorlagen/)), Ausbau des **Linux-Servers** ([docs/docker.md](docs/docker.md)) und **weitere Verbindungen**. Sicherheitslücken bitte nicht
 öffentlich melden, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
 
 ## 📄 Lizenz

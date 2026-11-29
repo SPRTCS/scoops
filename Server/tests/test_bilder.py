@@ -11,6 +11,7 @@ Prüft offline mit Fake-Codex (tests/fake_codex_cu.py, liefert `imageGeneration`
 - Fehler: Limit, abgelaufene Anmeldung, Ablehnung, Zeitlimit, Stopp, höchstens zwei Bildläufe gleichzeitig.
 - ChatGPT-Scoop im Codex-Weg: eingebautes Bildwerkzeug an, fertige Bilder landen in Bibliothek und Chat.
 - Codex-Aufgaben: eingebautes Bildwerkzeug aus (nie über den API-Schlüssel).
+- Fotos im Chat: große Kamerafotos und HEIC verkleinert direkt ans Modell, kleine unverändert (bilder.chat_image).
 
 Eigene Testinstanz (Temp-Ordner, eigener Port), nie ein echtes Abo, kein Netz.
 
@@ -104,7 +105,7 @@ HANDLES: list = []
 _orig_turn = fc.FakeThread.turn
 
 
-def _turn(self, items, effort=None):
+def _turn(self, items, effort=None, summary=None):
     h = _orig_turn(self, items, effort)
     h.thread_id = self.id
     HANDLES.append(h)
@@ -543,6 +544,50 @@ def test_task(bid: str) -> None:
     ok(ov.count("features.image_generation=false") == 2, "Codex-Aufgaben: eingebautes Bildwerkzeug aus (nie über die API)")
 
 
+def test_chat_photos(bid: str) -> None:
+    """Fotos aus dem Chat gehen direkt ans Modell: große Kamerafotos und HEIC verkleinert, kleine Bilder unverändert."""
+    print("Chat-Fotos ans Modell")
+    import shutil
+    import subprocess
+    big = Image.frombytes("RGB", (5712, 4284), os.urandom(5712 * 4284 * 3))  # Rauschen: groß wie ein Kamerafoto
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Ausrichtung: um 90° gedreht (Hochformat-Foto im Querformat gespeichert)
+    buf = io.BytesIO()
+    big.save(buf, "JPEG", quality=90, exif=exif)
+    ok(len(buf.getvalue()) > bilder.CHAT_IMAGE_MAX_BYTES, "Testfoto ist größer als die Grenze")
+    f = db.add_file(bid, None, "Beleg.jpeg", buf.getvalue(), "image/jpeg")
+    blocks = service._file_blocks(f["id"], inline=True)
+    img = next((b for b in blocks if b["type"] == "image"), None)
+    ok(img is not None, "Großes Foto geht als Bild mit (nicht nur als Dateiname)")
+    data = base64.b64decode(img["source"]["data"])
+    shown = Image.open(io.BytesIO(data))
+    ok(img["source"]["media_type"] == "image/jpeg" and len(img["source"]["data"]) < 5_000_000, "Unter 5 MB als Base64")
+    ok(shown.size == (1500, 2000), f"Lange Seite {bilder.CHAT_IMAGE_SIDE} px, Ausrichtung aus EXIF ({shown.size})")
+    cache = Path(db.file_row(f["id"])["path"] + bilder.CHAT_IMAGE_SUFFIX)
+    ok(cache.exists(), "Verkleinerte Fassung zwischengespeichert")
+    ok(service._file_blocks(f["id"], inline=True)[1]["source"]["data"] == img["source"]["data"], "Zweiter Lauf: gleiche Fassung")
+    db.delete_file(f["id"])
+    ok(not cache.exists(), "Löschen entfernt auch die verkleinerte Fassung")
+
+    small = db.add_file(bid, None, "klein.png", png(800, 600), "image/png")
+    b = service._file_blocks(small["id"], inline=True)[1]
+    ok(b["source"]["media_type"] == "image/png" and base64.b64decode(b["source"]["data"]) == png(800, 600),
+       "Kleines Bild bleibt unverändert")
+    ok(len(service._file_blocks(small["id"], inline=False)) == 1, "Ältere Nachrichten: nur der Dateiname")
+    broken = db.add_file(bid, None, "kaputt.jpg", b"kein bild", "image/jpeg")
+    ok([x["type"] for x in service._file_blocks(broken["id"], inline=True)] == ["text"], "Unlesbares Bild: nur der Dateiname")
+
+    if shutil.which("sips"):
+        tmp = TMP / "heic-test"
+        tmp.mkdir(exist_ok=True)
+        (tmp / "ein.jpg").write_bytes(buf.getvalue())
+        subprocess.run(["sips", "-s", "format", "heic", str(tmp / "ein.jpg"), "--out", str(tmp / "aus.heic")], capture_output=True)
+        if (tmp / "aus.heic").exists():
+            h = db.add_file(bid, None, "IMG_0001.HEIC", (tmp / "aus.heic").read_bytes(), "image/heic")
+            hb = service._file_blocks(h["id"], inline=True)
+            ok(len(hb) == 2 and hb[1]["source"]["media_type"] == "image/jpeg", "HEIC-Foto geht als JPEG mit")
+
+
 def main() -> None:
     restore = fc.install()
     try:
@@ -557,6 +602,7 @@ def main() -> None:
         test_errors(bid)
         test_codex_chat()
         test_task(bid)
+        test_chat_photos(bid)
     finally:
         restore()
     print(f"\nAlle {passed} Prüfungen bestanden.")

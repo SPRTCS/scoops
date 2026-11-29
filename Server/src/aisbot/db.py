@@ -132,6 +132,12 @@ MIGRATIONS = [
     "ALTER TABLE bots ADD COLUMN computer_access TEXT",
     "ALTER TABLE tasks ADD COLUMN access TEXT",
     "ALTER TABLE tasks ADD COLUMN billing TEXT",  # Abrechnung der laufenden Agent-Session: 'abo' | 'api' (docs/abos.md)
+    # Aufgaben-Ketten (v1.5): automatische Übergabe an einen Folge-Scoop nach Abnahme oder sofort bei Abschluss
+    "ALTER TABLE tasks ADD COLUMN next_bot_id TEXT",
+    "ALTER TABLE tasks ADD COLUMN next_prompt TEXT",
+    "ALTER TABLE tasks ADD COLUMN next_mode TEXT",
+    "ALTER TABLE tasks ADD COLUMN parent_task_id TEXT",
+    "ALTER TABLE tasks ADD COLUMN child_task_id TEXT",
 ]
 FILES_DIR = DATA_DIR / "files"
 BACKUP_DIR = DATA_DIR.parent / "backups"
@@ -426,10 +432,11 @@ class DB:
     def delete_file(self, fid: str) -> None:
         r = self.file_row(fid)
         if r and r["path"]:
-            try:
-                os.remove(r["path"])
-            except OSError:
-                pass
+            for path in (r["path"], r["path"] + ".modell.jpg"):  # samt verkleinerter Fassung (bilder.chat_image)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
         self.q("DELETE FROM files WHERE id=?", (fid,))
 
     # -- Sicherung ---------------------------------------------------------
@@ -588,8 +595,10 @@ class DB:
         )
 
     def guest_spent_today(self, user_id: str) -> float:
-        """Kosten aller Läufe, die dieser Gast heute (Europe/Berlin) ausgelöst hat – über alle geteilten Scoops."""
-        r = self.one("SELECT COALESCE(SUM(dollars),0) s FROM usage WHERE user_id=? AND substr(created_at,1,10)=?",
+        """Kosten aller Läufe, die dieser Gast heute (Europe/Berlin) ausgelöst hat – über alle geteilten Scoops. Läufe
+        über das KI-Abo des Inhabers (Schalter „Gäste über mein Abo“) kosten nichts extra und zählen nicht."""
+        r = self.one("SELECT COALESCE(SUM(dollars),0) s FROM usage WHERE user_id=? AND substr(created_at,1,10)=? "
+                     "AND billing IS NOT 'abo'",
                      (user_id, now().strftime("%Y-%m-%d")))
         return float(r["s"] or 0) if r else 0.0
 

@@ -38,6 +38,7 @@ from . import oversight  # noqa: E402 – Aufsicht über die anderen Scoops (doc
 from . import workspace  # noqa: E402 – Arbeitsordner der Scoops (docs/arbeitsordner.md)
 from . import demo  # noqa: E402 – Demo-Modus und Ausgabenlimit (docs/demo-server.md)
 from . import chat_edit  # noqa: E402 – eigene Nachricht bearbeiten (Wirkung eines Laufs merken)
+from . import thoughts  # noqa: E402 – Denk-Zusammenfassungen in der Statuskarte (thoughts.py)
 
 
 def _failure_text(e: Exception) -> str:
@@ -151,6 +152,11 @@ class RunState:
     show_files: list = field(default_factory=list)  # datei_zeigen: Dateien, die unter der Antwort erscheinen
 
 
+def _merge_key(opts: dict) -> tuple:
+    """Läufe in der Warteschlange mit gleichem Schlüssel dürfen zu einem Lauf zusammengefasst werden."""
+    return bool(opts.get("dry_run")), opts.get("prompt") or "", opts.get("trigger_id") or ""
+
+
 def approval_push_category(meta: dict) -> str | None:
     """Mitteilungs-Kategorie für Freigabe-Pushes (App: Shared/Notifications/ApprovalActions.swift). Die App zeigt
     dann „Freigeben“/„Ablehnen“ (und „Immer erlauben“) direkt an der Mitteilung, auch auf der Apple Watch.
@@ -219,6 +225,8 @@ class BotService:
         self.busy_bots: set[str] = set()
         self.shares: sharing.ShareCache | None = None  # setzt server.py (geteilte Scoops)
         self.ruhe = None  # setzt server.py (Stummschalten und Ruhezeiten, ruhe.py)
+        self.knowledge = None  # setzt server.py (Wissensbasis, knowledge.py, v1.5)
+        self.triggers = None  # setzt server.py (Ereignis-Trigger, triggers.py, v1.5)
         self.lock = threading.Lock()
         from .db import DATA_DIR
         self.resumes = ResumeStore(DATA_DIR)
@@ -311,7 +319,8 @@ class BotService:
         st = self.guest_settings_raw(d.pop("sharing", None))
         members = [s.public() for s in self.shares.for_bot(bot_id)] if self.shares else []
         d["shared"] = {"count": len(members), "members": members}
-        d["guest_tools"], d["guest_budget"] = st["guest_tools"], st["guest_budget"]
+        d["guest_tools"], d["guest_budget"], d["guest_abo"] = st["guest_tools"], st["guest_budget"], st["guest_abo"]
+        d["chat_mode"] = st["chat_mode"]
         if self.ruhe:  # Stummschaltung des Inhabers (Gäste: eigene, siehe server.guest_bot_view)
             d["mute"] = self.ruhe.mute_json(None, bot_id)
         # Aufsicht (1.21): Haupt-Scoop immer, sonst Schalter; in geteilten Chats aus (Datenschutz)
@@ -327,11 +336,20 @@ class BotService:
     def guest_settings_raw(raw: dict | None) -> dict:
         raw = raw or {}
         return {"guest_tools": sharing.normalize_tools(raw.get("guest_tools")),
-                "guest_budget": sharing.normalize_budget(raw.get("guest_budget", sharing.DEFAULT_GUEST_BUDGET))}
+                "guest_budget": sharing.normalize_budget(raw.get("guest_budget", sharing.DEFAULT_GUEST_BUDGET)),
+                "chat_mode": sharing.normalize_chat_mode(raw.get("chat_mode")),
+                # Gäste über das KI-Abo des Inhabers (docs/abos.md): bewusste Entscheidung des Inhabers, Standard aus
+                "guest_abo": raw.get("guest_abo") is True}
 
     def guest_settings(self, bot_id: str) -> dict:
         r = self.db.bot_row(bot_id)
         return self.guest_settings_raw(self.db.sharing_of(r) if r else None)
+
+    def effective_chat_id(self, bot_id: str, guest: sharing.Share | None) -> str:
+        """Chat-ID für Nachrichten eines Gasts: bei `chat_mode == 'private'` ein eigener Chat pro Gast (v1.5)."""
+        if guest and not is_group(bot_id) and self.guest_settings(bot_id).get("chat_mode") == "private":
+            return sharing.private_chat_id(bot_id, guest.user_id)
+        return bot_id
 
     def set_guest_settings(self, bot_id: str, body: dict) -> None:
         cur = self.guest_settings(bot_id)
@@ -339,6 +357,10 @@ class BotService:
             cur["guest_tools"] = sharing.normalize_tools({**cur["guest_tools"], **body["guest_tools"]})
         if "guest_budget" in body:
             cur["guest_budget"] = sharing.normalize_budget(body["guest_budget"])
+        if "chat_mode" in body:
+            cur["chat_mode"] = sharing.normalize_chat_mode(body["chat_mode"])
+        if "guest_abo" in body:
+            cur["guest_abo"] = body["guest_abo"] is True
         self.db.set_sharing(bot_id, cur)
 
     def owner_id(self) -> str | None:
@@ -417,6 +439,9 @@ class BotService:
         if guest_msg:
             self.db.q("UPDATE bots SET unread=unread+1 WHERE id=?", (chat_id,))  # Admin sieht neue Gast-Nachricht
         self.publish("message.created", m)
+        if self.pusher and not (meta or {}).get("silent") and sharing.parse_private_chat_id(chat_id):
+            self._push_private(chat_id, role, text, meta or {}, m)  # privater Gast-Chat: nur der Gast (v1.5)
+            return m
         if self.pusher and not (meta or {}).get("silent"):
             self._push_participants(chat_id, role, text, meta or {}, m, guest_msg)
         if self.pusher and role in ("bot", "approval") and not (meta or {}).get("silent"):
@@ -444,6 +469,22 @@ class BotService:
                 data.update(approval_id=(meta or {}).get("approval_id"), approval_kind=(meta or {}).get("kind"))
             self.pusher.notify(title, _plain(body), data, category=category, kind=kind)
         return m
+
+    def _push_private(self, chat_id: str, role: str, text: str, meta: dict, m: dict) -> None:
+        """Privater Gast-Chat (`p_<bot_id>__<user_id>`, v1.5): Antworten des Scoops gehen nur an die Geräte dieses
+        Gasts, mit der bot_id des Scoops (die kennt die App). Nie an den Inhaber, nie an andere Gäste. Freigaben
+        entscheidet weiter der Inhaber: Die Mitteilung nennt dann den Scoop, nicht die interne Chat-ID."""
+        bot_id, uid = sharing.parse_private_chat_id(chat_id)
+        r = self.db.bot_row(bot_id)
+        who = (f"{r['name']} – {r['label']}" if r["label"] else r["name"]) if r else "AIS Scoops"
+        if role == "bot" and text:
+            self.pusher.notify_users([uid], who, _plain(text), {"bot_id": bot_id, "chat_id": bot_id, "message_id": m["id"],
+                                                               "author_name": who, "author_id": bot_id})
+        elif role == "approval":
+            self.pusher.notify(who, _plain(tx("Bittet um Freigabe: {title}", title=meta.get("title", ""))),
+                               {"bot_id": bot_id, "approval_id": meta.get("approval_id"), "approval_kind": meta.get("kind"),
+                                "author_id": bot_id, "author_name": who},
+                               category=approval_push_category(meta), kind="approval")
 
     def _push_participants(self, chat_id: str, role: str, text: str, meta: dict, m: dict, guest_msg: bool) -> None:
         """Geteilter Chat: Antworten des Scoops und Nachrichten von Personen gehen an alle Beteiligten außer dem
@@ -493,6 +534,19 @@ class BotService:
     def delete_bot(self, bot_id: str) -> None:
         self.stop(bot_id)
         self.db.delete_bot(bot_id)
+        # v1.5: Auslöser, Wissensbasis und private Gast-Chats (`p_<bot_id>__…`) gehören zum Scoop
+        if self.triggers:
+            self.triggers.delete_for_bot(bot_id)
+        if self.knowledge:
+            self.knowledge.delete_for_bot(bot_id)
+        prefix = sharing.private_chat_id(bot_id, "")
+        for chat in [r["bot_id"] for r in self.db.q("SELECT DISTINCT bot_id FROM messages WHERE substr(bot_id, 1, ?)=?",
+                                                    (len(prefix), prefix))]:
+            self.stop(chat)
+            self.db.q("DELETE FROM messages WHERE bot_id=?", (chat,))
+            self.db.q("DELETE FROM search_fts WHERE bot_id=?", (chat,))
+        for f in self.db.q("SELECT id FROM files WHERE substr(chat_id, 1, ?)=?", (len(prefix), prefix)):
+            self.db.delete_file(f["id"])
         if self.shares:
             self.shares.bot_removed(bot_id)  # Gäste sofort sperren, Convex räumt Shares/Einladungen auf
         if self.pusher:
@@ -553,14 +607,30 @@ class BotService:
 
     def post_user_message(self, chat_id: str, text: str, voice: bool = False, file_ids: list[str] | None = None,
                           guest: sharing.Share | None = None, reply_to: str | None = None,
-                          task_options: dict | None = None) -> dict:
+                          task_options: dict | None = None, client_id: str | None = None) -> dict:
         # Gespeicherte Texte (Zitat, Ereignisse) in der Sprache des Inhabers, auch wenn ein Gast schreibt
         with i18n.for_owner():
-            return self._post_user_message(chat_id, text, voice, file_ids, guest, reply_to, task_options)
+            return self._post_user_message(chat_id, text, voice, file_ids, guest, reply_to, task_options, client_id)
 
     def _post_user_message(self, chat_id: str, text: str, voice: bool, file_ids: list[str] | None,
-                           guest: sharing.Share | None, reply_to: str | None, task_options: dict | None) -> dict:
+                           guest: sharing.Share | None, reply_to: str | None, task_options: dict | None,
+                           client_id: str | None = None) -> dict:
+        actor_bot_id = chat_id
+        priv = bool(guest and not is_group(chat_id) and self.guest_settings(chat_id).get("chat_mode") == "private")
+        if priv:
+            chat_id = sharing.private_chat_id(actor_bot_id, guest.user_id)
+        # App 1.5 (Sende-Warteschlange): dieselbe client_id binnen 24 h im selben Chat = schon angekommen, nicht doppelt
+        # anlegen und keinen zweiten Lauf starten
+        cid = str(client_id or "").strip()[:80]
+        if cid:
+            since = (now() - timedelta(hours=24)).isoformat(timespec="seconds")
+            dup = self.db.one("SELECT * FROM messages WHERE bot_id=? AND role='user' AND created_at>=? "
+                              "AND json_extract(meta,'$.client_id')=? ORDER BY created_at DESC LIMIT 1", (chat_id, since, cid))
+            if dup:
+                return self.db.msg_dict(dup)
         meta: dict = self.author_meta(guest)
+        if cid:
+            meta["client_id"] = cid
         is_task = not guest and bool(self.tasks) and bool(re.match(r"^/aufgabe\b", text.strip(), re.I)) and len(text.strip()) > 9
         if is_task and task_options:
             # Termin und Modell aus dem Aufgaben-Chip (App); erscheinen auch im Verlauf neben dem Chip
@@ -572,14 +642,14 @@ class BotService:
         if voice:
             meta["voice"] = True
         # Geteilter Scoop: „@Johanna …“ ohne „@<Scoop>“/„@alle“ ist eine Nachricht an die Person – der Scoop schweigt
-        to_people = self.mentioned_people(chat_id, text, guest) if not is_group(chat_id) and not is_task else []
+        to_people = [] if priv else (self.mentioned_people(chat_id, text, guest) if not is_group(chat_id) and not is_task else [])
         if to_people:
             meta["to_people"] = to_people
         if ref := self.reply_ref(chat_id, reply_to):
             meta["reply_to"] = ref
         if file_ids:
             # Gäste dürfen nur Dateien dieses Chats anhängen (sonst sähe der Scoop fremde Dateien)
-            meta["file_ids"] = [f for f in file_ids if (r := self.db.file_row(f)) and (not guest or r["chat_id"] == chat_id)]
+            meta["file_ids"] = [f for f in file_ids if (r := self.db.file_row(f)) and (not guest or r["chat_id"] in ((chat_id,) if priv else (chat_id, actor_bot_id)))]
         m = self._add(chat_id, "user", text, meta or None)
         if is_task:
             # Ausdrücklich als Hintergrund-Aufgabe (docs/aufgaben.md): ohne Chat-Lauf direkt starten
@@ -608,7 +678,8 @@ class BotService:
             for actor in self._route(chat_id, text, replied):
                 self.enqueue(chat_id, actor)
         elif not to_people:
-            self.enqueue(chat_id, chat_id)
+            enq_opts = {"guest": {"user_id": guest.user_id, "name": guest.name, "role": guest.role}} if priv and guest else None
+            self.enqueue(chat_id, actor_bot_id, opts=enq_opts)
         return m
 
     def mentioned_people(self, chat_id: str, text: str, guest: sharing.Share | None = None) -> list[str]:
@@ -651,7 +722,9 @@ class BotService:
             st = self.runs.get(chat_id)
             if st:
                 for i, (a, d, o) in enumerate(st.queue):
-                    if a == actor_id:
+                    # Zusammenfassen nur bei gleicher Art: Probeläufe, Auslöser-Läufe und eigene Aufträge (prompt)
+                    # bleiben eigene Läufe, sonst ginge ihr Auftrag verloren oder ein Probelauf liefe echt
+                    if a == actor_id and _merge_key(o) == _merge_key(opts or {}):
                         if (opts or {}).get("guest") and not o.get("guest"):
                             st.queue[i] = (a, d, {**o, "guest": opts["guest"]})  # Gast-Einschränkung bleibt
                         break
@@ -755,13 +828,19 @@ class BotService:
         if not inline or not r["path"]:
             return [{"type": "text", "text": ref}]
         mime = r["mime"] or _guess_mime(r["name"])
+        if mime.startswith("image/"):
+            # Fotos direkt mitschicken; große Kamerafotos und HEIC verkleinert (bilder.chat_image, docs/bilder.md)
+            from .bilder import chat_image
+            img = chat_image(r["path"], mime)
+            if img:
+                return [{"type": "text", "text": ref},
+                        {"type": "image", "source": {"type": "base64", "media_type": img[1],
+                                                     "data": base64.b64encode(img[0]).decode()}}]
+            return [{"type": "text", "text": ref}]
         try:
             data = open(r["path"], "rb").read()
         except OSError:
             return [{"type": "text", "text": ref}]
-        if mime in ("image/png", "image/jpeg", "image/gif", "image/webp") and len(data) < 5_000_000:
-            return [{"type": "text", "text": ref},
-                    {"type": "image", "source": {"type": "base64", "media_type": mime, "data": base64.b64encode(data).decode()}}]
         if mime == "application/pdf" and len(data) < 20_000_000:
             return [{"type": "text", "text": ref},
                     {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
@@ -879,6 +958,9 @@ class BotService:
         st.cancel.clear()
         st.routine_id = opts.get("routine_id")
         st.show_files = []
+        # Probelauf (v1.5, dry_run.py): Zustand gehört zu diesem Lauf, nicht zum Chat. Nur lesende Werkzeuge laufen echt.
+        from . import dry_run as dry_run_mod
+        dry = dry_run_mod.DryRun() if opts.get("dry_run") else None
         group = self.group_json(chat_id) if is_group(chat_id) else None
         # Gast-Lauf (geteilte Scoops): seit der letzten Antwort hat ein Gast geschrieben, oder Fortsetzung einer
         # Freigabe aus einem Gast-Lauf. Dann nur „Werkzeuge für Geteilte“ und Tageslimit des Gasts.
@@ -930,6 +1012,14 @@ class BotService:
             if live:
                 live.update(meta)
 
+        def on_thought(s: str) -> None:
+            """Aktueller Gedanke des Modells (thoughts.py): ersetzt den vorigen. Ohne Statuskarte nur vormerken; sie
+            entsteht mit dem ersten Arbeitsschritt (reine Antworten bekommen keine Karte)."""
+            if quiet or not thoughts.put(meta, s):
+                return
+            if status is not None:
+                self.publish("message.updated", self.db.update_message(status["id"], meta=meta))
+
         hub = self.hub_for(actor_id)
         w, h = hub.screen_size()
         gtools = gset["guest_tools"] if guest else None
@@ -973,6 +1063,10 @@ class BotService:
             system.append({"type": "text", "text": demo.prompt_note()})
         if task_note:
             system.append({"type": "text", "text": task_note})
+        if self.knowledge and not demo_mode:
+            kn_note = self.knowledge.summary_for_prompt(actor_id)
+            if kn_note:
+                system.append({"type": "text", "text": kn_note})
         if not guest and not demo_mode:  # Bilder ohne ChatGPT-Abo: ein Satz, was zu tun ist (docs/bilder.md)
             from . import bilder
             img_note = bilder.prompt_note(self.user_name)
@@ -982,12 +1076,15 @@ class BotService:
         from .engine_openai import is_openai
         kind = "openai" if is_openai(bot["model"]) else "claude"
         guest_uid = guest["user_id"] if guest else None
-        resume_kw, resumed = self._resume_args(chat_id, actor_id, kind, guest_uid, quiet, history)
+        resume_kw, resumed = self._resume_args(chat_id, actor_id, kind, guest_uid, quiet or dry is not None, history)
         if resumed:
             meta["resumed"] = True
-        # KI-Abo (docs/abos.md): Gäste laufen nie über das Abo des Admins; „mach weiter“ eines API-Laufs bleibt auf der API
-        abo_run = (None if guest or resumed or demo_mode
-                   else self._abo_plan(chat_id, actor_id, kind, history, hub, bot["model"]))
+        # KI-Abo (docs/abos.md): Gäste nur, wenn der Inhaber „Gäste über mein Abo“ eingeschaltet hat (Standard aus);
+        # „mach weiter“ eines API-Laufs bleibt auf der API
+        abo_run = (None if (guest and not gset["guest_abo"]) or resumed or demo_mode
+                   else self._abo_plan(chat_id, actor_id, kind, history, hub, bot["model"], guest=bool(guest)))
+        if (dry or opts.get("trigger_id")) and abo_run:
+            abo_run["kw"]["images"] = None  # Probelauf/Auslöser: kein Bildwerkzeug von Codex (legt Dateien an)
         if opts.get("prompt"):
             history[-1]["content"].append({"type": "text", "text": f"[Ereignis: {opts['prompt']}]"})
             if abo_run and abo_run["kw"]["messages"] is not history:
@@ -997,26 +1094,35 @@ class BotService:
         def checkpoint(transcript: list) -> None:
             # Verlauf merken (für „mach weiter“); höchstens alle 20 s auf die Platte, damit auch Neustarts überstehen
             saver["data"] = transcript
-            if time.time() - saver["at"] >= RESUME_SAVE_EVERY:
+            if dry is None and time.time() - saver["at"] >= RESUME_SAVE_EVERY:
                 saver["at"] = time.time()
                 self._save_resume(chat_id, actor_id, kind, bot["model"], guest_uid, transcript, "running")
 
         try:
+            run_tools = self._tools(chat_id, actor_id, depth, st, guest=guest, gtools=gtools, oversee=oversee)
+            run_hub = None if demo_mode else self.mcp_gate(
+                chat_id, actor_id, guest,
+                sharing.ScopedMCP(self.mcp_hub, gtools["mcp"], gtools["apps"]) if guest else self.mcp_hub)
+            if dry:
+                run_tools, run_hub = dry.wrap_tools(run_tools), dry.wrap_hub(run_hub, self.mcp_hub)
+            elif opts.get("trigger_id"):  # Auslöser-Lauf: Daten von außen, nur lesen oder Freigabe-Karten (triggers.py)
+                from .triggers import restrict_run
+                run_tools, run_hub = restrict_run(self, chat_id, actor_id, run_tools, run_hub)
             common = dict(
                 model=bot["model"],
                 escalation_model=bot.get("escalation_model"),
                 effort="low",
                 work_effort="medium",
-                extra_tools=self._tools(chat_id, actor_id, depth, st, guest=guest, gtools=gtools, oversee=oversee),
-                mcp_hub=None if demo_mode else self.mcp_gate(
-                    chat_id, actor_id, guest,
-                    sharing.ScopedMCP(self.mcp_hub, gtools["mcp"], gtools["apps"]) if guest else self.mcp_hub),
+                extra_tools=run_tools,
+                mcp_hub=run_hub,
                 budget=run_budget,
                 holder=actor_id,
                 on_line=on_line,
+                on_thought=on_thought,
                 cancel=st.cancel,
                 hub=hub,
-                allow_computer=(not guest or gtools["computer"]) and not demo_mode,
+                allow_computer=((not guest or gtools["computer"]) and not demo_mode and dry is None
+                                and not opts.get("trigger_id")),
                 allow_web=not guest or gtools["web"],
             )
             fx = chat_edit.track_effects(common)  # hat der Lauf etwas bewirkt? (Nachricht bearbeiten, chat_edit.py)
@@ -1042,7 +1148,7 @@ class BotService:
                 if sid:
                     self.db.set_abo_session(chat_id, actor_id, kind, sid, abo_run["seq"], out.model_end)
                 self.resumes.clear(chat_id, actor_id)
-            if not quiet and getattr(out, "billing", "api") != "abo":
+            if not quiet and dry is None and getattr(out, "billing", "api") != "abo":
                 if out.stop_reason in ("stopped", "budget", "max_steps") and out.transcript:
                     self._save_resume(chat_id, actor_id, kind, out.model_end, guest_uid, out.transcript, out.stop_reason)
                     if out.stop_reason != "stopped":
@@ -1058,6 +1164,15 @@ class BotService:
             meta["effects"] = fx.result(out, meta["uses_computer"])
             if out.stop_reason == "stopped":
                 self._add(chat_id, "event", tx("Angehalten"), {"icon": "stop.circle"})
+            elif dry:
+                dry_run_mod.post_preview_card(
+                    self, chat_id,
+                    title=str(opts.get("dry_run_title") or tx("Probelauf")),
+                    summary=(out.final_text or "").strip(),
+                    actions=list(dry.actions),
+                    routine_id=opts.get("dry_run_routine_id"),
+                    cost_usd=out.usage.dollars,
+                )
             elif quiet and (not out.final_text or "[NICHTS]" in out.final_text):
                 pass  # Initiative ohne relevanten Anlass: still bleiben
             elif out.final_text and out.final_text.replace("[NICHTS]", "").strip():
@@ -1090,10 +1205,11 @@ class BotService:
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             meta.update(state="failed", finished_at=now_iso())
-            if saver["data"] and not quiet:
+            if saver["data"] and not quiet and dry is None:
                 self._save_resume(chat_id, actor_id, kind, bot["model"], guest_uid, saver["data"], "failed")
             self._add(chat_id, "bot", _failure_text(e), {**({"author_id": actor_id} if group else {}), "failed": True,
                                                          **({"guest_run": True} if guest else {})})
+        thoughts.clear(meta)  # Gedanken nur während der Arbeit, kein Verlauf
         if status is not None:
             self.publish("message.updated", self.db.update_message(status["id"], meta=meta))
         if live:
@@ -1103,9 +1219,11 @@ class BotService:
 
     # -- KI-Abos (docs/abos.md) ----------------------------------------------------------
     def _abo_plan(self, chat_id: str, actor_id: str, provider: str, history: list[dict], hub,
-                  model: str | None = None) -> dict | None:
+                  model: str | None = None, guest: bool = False) -> dict | None:
         """Läuft dieser Chat-Lauf über das Abo? Dann Engine und Argumente: Sitzung des Chats fortsetzen und nur die
-        Nachrichten seit dem letzten Lauf schicken (ohne Sitzung: ganzer Verlauf)."""
+        Nachrichten seit dem letzten Lauf schicken (ohne Sitzung: ganzer Verlauf). Gast-Läufe (Schalter „Gäste über
+        mein Abo“) bekommen nur die Werkzeuge für Geteilte: keine eingebauten Datei-Werkzeuge, kein Computer Use von
+        Codex, kein Bildwerkzeug."""
         from . import abos
         try:
             if abos.route(provider, model) != "abo":
@@ -1120,7 +1238,10 @@ class BotService:
         if sess:
             kw["session_id"] = sess["session_id"]
             kw["messages"] = self._history(chat_id, actor_id, since_seq=sess["last_seq"], skip_session=sess["session_id"])
-        if provider == "claude":
+        if guest:
+            if provider != "claude":
+                kw["codex_cu"] = {"use": False, "reason": None}
+        elif provider == "claude":
             try:  # eingebaute Read/Glob/Grep nur auf dem Server-Mac, im Bereich des Rechner-Zugriffs
                 if workspace.hub_on_server_mac(hub, self.db):
                     from .computer_tools import bot_access
@@ -2269,6 +2390,11 @@ class BotService:
             return self._ask_card(chat_id, actor_id, guest, title, details, action, card, always, auto)
 
         def merken(i: dict) -> str:
+            if guest and sharing.parse_private_chat_id(chat_id):
+                # Privater Gast-Chat (v1.5): Das Gedächtnis des Scoops landet in jedem Prompt, auch bei anderen
+                # Gästen. Darum merkt sich der Scoop hier nichts dauerhaft (docs/sharing.md).
+                return ("Nicht gespeichert: In privaten Gast-Chats gibt es kein dauerhaftes Gedächtnis. Sag "
+                        f"{guest['name']} bei Bedarf, dass du es dir nur in diesem Gespräch merkst.")
             shared = bool(i.get("fuer_alle_bots")) and not guest  # Gäste nie für alle Scoops
             text = i["text"].strip()
             if guest:
@@ -2908,11 +3034,13 @@ class BotService:
                      f"{self.user_name} bekommt eine Freigabe-Karte mit Vorher/Nachher und kann den Text bearbeiten; erst nach "
                      "Freigabe wird es übernommen (nie automatisch). art: 'faehigkeit' (titel = Name, beschreibung, text = "
                      "Anleitung; gleicher Name ersetzt die Anleitung), 'gedaechtnis' (text, optional ersetzt = mem_…-ID), "
-                     "'anweisungen' (text; modus 'ergaenzen' hängt an den Charakter an, 'ersetzen' = kompletter neuer Text; nur "
-                     "dauerhafte Rolle, Stil, Arbeitsregeln, nie einmalige Aufträge, Zeitpläne oder Routinen-Umbauten: die "
-                     "ändert der Scoop selbst, Auftrag per scoop_schreiben), "
-                     "'routine_modell' (routine_id, modell = 'wie_scoop' oder ein Modell). begruendung = kurz mit Beleg aus "
-                     "dem Chat (Datum, Zitat).",
+                     "'anweisungen' (text; der Charakter, in der App „Persönlichkeit“: nur kurze Rolle und Tonfall, höchstens "
+                     f"{oversight.CHARACTER_PROPOSAL_MAX} Zeichen, ohne Routinen-IDs, Daten, Zeitpläne oder Arbeitsabläufe; "
+                     "modus 'ergaenzen' hängt an, 'ersetzen' = kompletter neuer Text), "
+                     "'routine_auftrag' (routine_id, text; ändert den Auftrag einer Routine: Arbeitsablauf, Regeln, Quellen, "
+                     "Fehlerbehandlung; modus 'ergaenzen' hängt an, 'ersetzen' = kompletter neuer Auftrag), "
+                     "'routine_modell' (routine_id, modell = 'wie_scoop' oder ein Modell). Zeitpläne ändert der Scoop selbst "
+                     "(Auftrag per scoop_schreiben). begruendung = kurz mit Beleg aus dem Chat (Datum, Zitat).",
                      {"name": s, "art": {"type": "string", "enum": list(oversight.ARTS)}, "begruendung": s, "titel": s,
                       "beschreibung": s, "text": s, "ersetzt": s, "modus": {"type": "string", "enum": ["ergaenzen", "ersetzen"]},
                       "routine_id": s, "modell": model_enum},
@@ -2925,12 +3053,19 @@ class BotService:
             def aufgabe_starten(i: dict) -> str:
                 termin = (i.get("termin") or "").strip()
                 backlog = termin.lower() in ("offen", "open", "backlog")
+                next_bot_id = None
+                if i.get("danach_scoop"):
+                    target_name = str(i["danach_scoop"]).strip().lower()
+                    hit = next((b for b in db.bots() if b["name"].lower() == target_name or b["id"] == target_name), None)
+                    next_bot_id = hit["id"] if hit else None
                 try:
                     rid = st.routine_id if not backlog else None
                     from .access import parse_ordner
                     t = tasks.start(chat_id, actor_id, i["titel"], i["auftrag"], origin="routine" if rid else "scoop",
                                     scheduled_at=None if backlog else (termin or None), backlog=backlog, routine_id=rid,
-                                    access=parse_ordner(i.get("ordner")), access_by="scoop")
+                                    access=parse_ordner(i.get("ordner")), access_by="scoop",
+                                    next_bot_id=next_bot_id, next_prompt=i.get("danach_auftrag"),
+                                    next_mode="immediate" if i.get("danach_sofort") else "after_accept")
                 except Exception as e:  # noqa: BLE001
                     return f"Konnte die Aufgabe nicht starten: {e}"
                 if t["state"] == "open":
@@ -2998,7 +3133,9 @@ class BotService:
                               "„noch nicht starten“ will). ordner (optional) = Bereich der Aufgabe am Mac: leer = wie eingestellt, "
                               "'arbeitsordner', 'überall' oder Projektordner als Pfade (mehrere mit ';'); nie weiter, als "
                               + self.user_name + " dir erlaubt hat.",
-                              {"titel": s, "auftrag": s, "termin": s, "ordner": s}, ["titel", "auftrag"], aufgabe_starten,
+                              {"titel": s, "auftrag": s, "termin": s, "ordner": s,
+                               "danach_scoop": s, "danach_auftrag": s, "danach_sofort": {"type": "boolean"}},
+                              ["titel", "auftrag"], aufgabe_starten,
                               tx("Startet eine Aufgabe")))
             tools.append(tool("aufgaben_status", "Zeigt die Hintergrund-Aufgaben dieses Chats mit Zustand und Kosten.", {}, [],
                               aufgaben_status, tx("Schaut nach den Aufgaben")))
@@ -3039,6 +3176,72 @@ class BotService:
             from .computer_tools import ComputerTools
             tools += ComputerTools(self, chat_id, actor_id,
                                    lambda title, details, action: ask(title, details, action, {"kind": "rechner"})).tools()
+        # v1.5: Interaktive Antwort-Karten (Auswahl, Checkliste, Termin-Slots)
+        def antwort_karte_zeigen(i: dict) -> str:
+            from . import interactive_cards
+            try:
+                msg = interactive_cards.create_card(
+                    self, chat_id, actor_id,
+                    card_type=str(i.get("typ") or "choice"),
+                    title=str(i.get("titel") or ""),
+                    raw_items=i.get("eintraege") or [],
+                    multi=bool(i.get("mehrfach", False)),
+                )
+            except ValueError as e:
+                return f"Karte nicht angelegt: {e}"
+            return f"Interaktive Karte angelegt ({msg['id']}). Wiederhole die Optionen nicht noch einmal als lange Textliste."
+
+        tools.append(tool(
+            "antwort_karte_zeigen",
+            "Zeigt eine antippbare Karte direkt im Chat: 'auswahl' (Optionen zum Antippen), 'checkliste' (abhakbare Liste) "
+            "oder 'termine' (Termin-Slots). eintraege = Liste aus Objekten {label, subtitle?}.",
+            {"typ": {"type": "string", "enum": ["auswahl", "checkliste", "termine"]}, "titel": s,
+             "eintraege": {"type": "array", "items": {"type": "object", "properties": {"label": s, "subtitle": s}, "required": ["label"]}},
+             "mehrfach": {"type": "boolean"}},
+            ["typ", "titel", "eintraege"], antwort_karte_zeigen, tx("Erstellt eine interaktive Karte"),
+        ))
+        # v1.5: Wissensbasis durchsuchen (auch für Gäste geteilter Scoops nutzbar!)
+        if self.knowledge:
+            def wissen_suchen(i: dict) -> str:
+                hits = self.knowledge.search(actor_id, str(i.get("suchbegriff") or ""), limit=5)
+                if not hits:
+                    return "Keine passenden Einträge in der Wissensbasis gefunden."
+                return "\n\n".join(f"[{h['title']}]\n{h['text']}" for h in hits)
+
+            tools.append(tool(
+                "wissen_suchen",
+                "Durchsucht deine dauerhafte Wissensbasis (Dokumente, PDFs, Notizen, Webseiten) nach relevanten Abschnitten.",
+                {"suchbegriff": s}, ["suchbegriff"], wissen_suchen, tx("Schlägt in der Wissensbasis nach"),
+            ))
+        # v1.5: Ereignis-Trigger (nur Inhaber)
+        if not guest and self.triggers:
+            def trigger_anlegen(i: dict) -> str:
+                try:
+                    t = self.triggers.create(
+                        actor_id, kind=str(i.get("art") or "webhook"),
+                        title=str(i.get("titel") or ""), prompt=str(i.get("auftrag") or ""),
+                        config=i.get("konfiguration") if isinstance(i.get("konfiguration"), dict) else {},
+                    )
+                except Exception as e:  # noqa: BLE001
+                    return f"Auslöser nicht angelegt: {e}"
+                extra = f" Webhook-URL: {t.get('webhook_url')}" if t.get("webhook_url") else ""
+                return f"Auslöser „{t['title']}“ ({t['id']}) angelegt.{extra}"
+
+            def trigger_auflisten(_i: dict) -> str:
+                ts = self.triggers.list_for_bot(actor_id)
+                if not ts:
+                    return "Keine Auslöser eingerichtet."
+                return "\n".join(f"- {t['id']} ({t['kind']}): {t['title']} ({'aktiv' if t['enabled'] else 'pausiert'})" for t in ts)
+
+            tools.append(tool(
+                "trigger_anlegen",
+                "Legt einen Ereignis-Auslöser an: art = 'webhook', 'folder' (config: {path, pattern}) oder 'event'.",
+                {"art": {"type": "string", "enum": ["webhook", "folder", "event"]}, "titel": s, "auftrag": s,
+                 "konfiguration": {"type": "object"}},
+                ["art", "titel", "auftrag"], trigger_anlegen, tx("Legt einen Auslöser an"),
+            ))
+            tools.append(tool("trigger_auflisten", "Zeigt deine eingerichteten Ereignis-Auslöser.", {}, [],
+                              trigger_auflisten, tx("Prüft die Auslöser")))
             # Eigene MCP-Server im Chat verbinden (1.35, docs/mcp.md): nur der Inhaber, nie für Gäste
             if getattr(self, "custom_mcp", None) is not None and not demo.active():
                 tools += self._mcp_admin_tools(chat_id, actor_id, tool, s)

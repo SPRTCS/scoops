@@ -32,9 +32,13 @@ MSG_CHARS = 1_200  # eine Nachricht in chat_lesen
 STEPS_CHARS = 500  # Arbeitsschritte einer Antwort
 DEFAULT_DAYS = 7
 MAX_ROWS = 3_000  # Nachrichten pro Chat und Aufruf
-CHARACTER_MAX = 8_000  # neuer Charakter-/Anweisungstext
+CHARACTER_MAX = 8_000  # Charakter-Text nach Bearbeitung durch den Nutzer in der Karte
+CHARACTER_PROPOSAL_MAX = 500  # Vorschlag der Aufsicht: nur kurze Rolle/Tonfall (steht in der App unter „Persönlichkeit“)
+ROUTINE_PROMPT_MAX = 8_000  # neuer Auftrag einer Routine
+# Routinen-IDs und Datumsangaben gehören nicht in die Persönlichkeit (einmalige Umbauten, Zeitpläne)
+CHARACTER_FORBIDDEN = re.compile(r"\brt_[0-9a-f]{6,}|\b\d{1,2}\.\d{1,2}\.\d{4}\b|\b20\d\d-\d\d-\d\d\b")
 GUEST_ROLES = ("read", "write", "edit")
-ARTS = ("faehigkeit", "gedaechtnis", "anweisungen", "routine_modell")
+ARTS = ("faehigkeit", "gedaechtnis", "anweisungen", "routine_auftrag", "routine_modell")
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 FAILURE_PREFIXES = ("Da ist bei mir etwas schiefgelaufen", "Die Verbindung zum KI-Anbieter ist gerade abgerissen")
@@ -681,10 +685,35 @@ def propose(svc, actor_id: str, i: dict) -> tuple[str, str, dict, dict] | str:
         mode = "ersetzen" if (i.get("modus") or "").strip() == "ersetzen" else "ergaenzen"
         cur = row["character"] or ""
         after = text if mode == "ersetzen" else (cur.rstrip() + ("\n" if cur.strip() else "") + text)
-        if len(after) > CHARACTER_MAX:
-            return f"Der neue Charakter-Text wäre zu lang ({len(after)} Zeichen, höchstens {CHARACTER_MAX}). Kürzer fassen."
+        # Steht in der App als „Persönlichkeit“: nur kurze Rolle und Tonfall. Arbeitsabläufe gehören in den Auftrag der
+        # Routine (routine_auftrag) oder in eine Fähigkeit; vorher landeten dort lange Umbau-Anweisungen mit IDs und Daten.
+        if CHARACTER_FORBIDDEN.search(text):
+            return ("Anweisungen (in der App „Persönlichkeit“) sind nur für kurze Rolle und Tonfall, ohne Routinen-IDs oder "
+                    "Datumsangaben. Arbeitsabläufe einer Routine mit art 'routine_auftrag' in deren Auftrag ändern, "
+                    "wiederverwendbare Abläufe als 'faehigkeit', Zeitpläne per scoop_schreiben an den Scoop.")
+        if len(after) > CHARACTER_PROPOSAL_MAX:
+            return (f"Die Persönlichkeit wäre zu lang ({len(after)} Zeichen, höchstens {CHARACTER_PROPOSAL_MAX}). Sie ist nur "
+                    "für kurze Rolle und Tonfall gedacht. Arbeitsabläufe einer Routine mit art 'routine_auftrag' in deren "
+                    "Auftrag ändern, wiederverwendbare Abläufe als 'faehigkeit' vorschlagen.")
         upd.update(after=after, before=cur, mode=mode, addition=text if mode == "ergaenzen" else None,
                    label=tx("Anweisungen/Charakter ergänzen") if mode == "ergaenzen" else tx("Anweisungen/Charakter ersetzen"))
+    elif art == "routine_auftrag":
+        rid = (i.get("routine_id") or "").strip()
+        r = db.one("SELECT * FROM routines WHERE id=? AND bot_id=?", (rid, row["id"]))
+        if not r:
+            return f"Routine {rid or '(leer)'} gibt es bei {who} nicht (IDs siehe scoop_details)."
+        if not text:
+            return "Für den Auftrag einer Routine brauche ich text (bei modus 'ersetzen' den kompletten neuen Auftrag)."
+        mode = "ersetzen" if (i.get("modus") or "").strip() == "ersetzen" else "ergaenzen"
+        cur = r["prompt"] or ""
+        after = text if mode == "ersetzen" else (cur.rstrip() + ("\n\n" if cur.strip() else "") + text)
+        if len(after) > ROUTINE_PROMPT_MAX:
+            return f"Der Auftrag wäre zu lang ({len(after)} Zeichen, höchstens {ROUTINE_PROMPT_MAX}). Kürzer fassen."
+        if after.strip() == cur.strip():
+            return "Der Auftrag der Routine ist schon so."
+        upd.update(routine_id=rid, routine_title=r["title"], after=after, before=cur, mode=mode,
+                   addition=text if mode == "ergaenzen" else None,
+                   label=tx("Auftrag der Routine „{title}“", title=r["title"]))
     else:  # routine_modell
         rid = (i.get("routine_id") or "").strip()
         r = db.one("SELECT * FROM routines WHERE id=? AND bot_id=?", (rid, row["id"]))
@@ -752,6 +781,23 @@ def apply_update(svc, action: dict, edits: dict | None) -> tuple[str, str]:
         added = action.get("addition") if action.get("mode") == "ergaenzen" and not after else None
         return (tx("{change} bei {name}", change=action["label"], name=row["name"]),
                 "Deine Anweisungen wurden " + (f"ergänzt um: {added}" if added else f"geändert. Neu: {short(new, 1500)}"))
+    if art == "routine_auftrag":
+        r = db.one("SELECT * FROM routines WHERE id=? AND bot_id=?", (action["routine_id"], tid))
+        if not r:
+            raise ValueError(tx("Die Routine gibt es nicht mehr."))
+        if after:
+            new = after.strip()
+        elif action.get("mode") == "ergaenzen":
+            cur = r["prompt"] or ""  # inzwischen geändert? Ergänzung auf den aktuellen Stand setzen
+            new = cur.rstrip() + ("\n\n" if cur.strip() else "") + action["addition"]
+        else:
+            new = action["after"]
+        if len(new) > ROUTINE_PROMPT_MAX:
+            raise ValueError(tx("Text zu lang (höchstens {max} Zeichen).", max=ROUTINE_PROMPT_MAX))
+        db.q("UPDATE routines SET prompt=? WHERE id=?", (new, r["id"]))
+        svc.publish("routine.updated", db.routine_dict(db.one("SELECT * FROM routines WHERE id=?", (r["id"],))))
+        return (tx("{change} bei {name}", change=action["label"], name=row["name"]),
+                f"Der Auftrag deiner Routine „{r['title']}“ ({r['id']}) wurde geändert. Neu: {short(new, 1500)}")
     if art == "routine_modell":
         r = db.one("SELECT * FROM routines WHERE id=? AND bot_id=?", (action["routine_id"], tid))
         if not r:

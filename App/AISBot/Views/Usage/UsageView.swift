@@ -129,7 +129,7 @@ struct UsageView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Nutzung und Verbrauch")
+            Text("Abos & Nutzung")
                 .appFont(17, weight: .semibold)
                 .foregroundStyle(theme.textPrimary)
                 .adaptiveLineLimit(1)

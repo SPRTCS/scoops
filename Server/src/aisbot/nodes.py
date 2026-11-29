@@ -27,7 +27,7 @@ from .apple import normalize_grants
 from .computer import ComputerError
 from .db import DB, new_id, now, now_iso
 from .engine import USER_HOLDER, ComputerHub
-from .profile import feature, user_name
+from .profile import builtin_computer, feature, linux_desktop, user_name
 from .i18n import tx
 
 VM_ID = "vm"
@@ -226,6 +226,8 @@ class Computers:
         nid = _read_config().get("default_computer_node")
         if nid and self.get(nid):
             return nid
+        if linux_desktop():  # Linux-Desktop im Docker: Standard, solange kein anderer Rechner gewählt ist
+            return VM_ID
         return self.fallback_id() or VM_ID
 
     def fallback_id(self, exclude: set[str] | None = None) -> str | None:
@@ -241,7 +243,7 @@ class Computers:
     def visible(self) -> list[ComputerHub]:
         """Rechner für die App: ohne VM-Funktion erscheint der eingebaute Bot-Rechner nicht."""
         hubs = self.all()
-        return hubs if feature("vm") else [h for h in hubs if h.node_id != VM_ID]
+        return hubs if builtin_computer() else [h for h in hubs if h.node_id != VM_ID]
 
     def all(self) -> list[ComputerHub]:
         with self._lock:
@@ -263,7 +265,8 @@ class Computers:
         st = hub.state()
         if hub.node_id == VM_ID:
             return {"id": VM_ID, "name": self.vm_name(), "mode": "vm", "builtin": True, "online": st["state"] != "asleep",
-                    "paused": False, "os": "macOS (VM)", "app_version": None, "last_seen": None,
+                    "paused": False, "os": "Linux (Desktop)" if linux_desktop() else "macOS (VM)",
+                    "app_version": None, "last_seen": None,
                     "screen": {"width": st["width"], "height": st["height"]}, "state": st["state"],
                     "bot_id": st["bot_id"], "bot_name": self._bot_name(st["bot_id"]), "created_at": None}
         r = self.db.one("SELECT * FROM nodes WHERE id=?", (hub.node_id,))
@@ -280,7 +283,7 @@ class Computers:
         return [self.node_json(h) for h in self.visible()]
 
     def vm_name(self) -> str:
-        return self.db.setting("node_vm_name") or tx("Bot-Rechner")
+        return self.db.setting("node_vm_name") or (tx("Linux-Desktop") if linux_desktop() else tx("Bot-Rechner"))
 
     def changed(self, node_id: str) -> None:
         if not self.on_node_changed:

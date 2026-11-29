@@ -391,6 +391,78 @@ def test_chat_tools() -> None:
     idle()
 
 
+def test_hanging_server() -> None:
+    """Ein MCP-Server, der nicht antwortet (z. B. der eingebaute von Keynote), hält Läufe nicht auf: Werkzeugliste
+    nach LIST_TIMEOUT aufgeben, danach FAIL_BACKOFF lang sofort auslassen, andere Server laufen gleichzeitig weiter.
+    Abgelaufene Sitzung (HTTP 404 „missing session“): einmal neu verbinden."""
+    print("Hängender MCP-Server")
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from aisbot import mcp_client
+    hang = socket.socket()
+    hang.bind(("127.0.0.1", 0))
+    hang.listen(8)  # nimmt Verbindungen an, antwortet nie
+    hport = hang.getsockname()[1]
+    old = mcp_client.LIST_TIMEOUT
+    mcp_client.LIST_TIMEOUT = 1.5
+    try:
+        slow = mcp_client.MCPServer("haengt", f"http://127.0.0.1:{hport}/mcp", None, None)
+        t0 = time.time()
+        try:
+            slow.tools()
+            ok(False, "hängender Server muss scheitern")
+        except RuntimeError as e:
+            ok("keine Antwort" in str(e), f"Fehler nennt die Zeitüberschreitung ({e})")
+        ok(time.time() - t0 < 3 * mcp_client.LIST_TIMEOUT + 1, f"gibt nach kurzer Zeit auf ({time.time() - t0:.1f} s)")
+        t0 = time.time()
+        try:
+            slow.tools()
+        except RuntimeError:
+            pass
+        ok(time.time() - t0 < 0.2, "danach sofort ausgelassen (keine neue Anfrage)")
+        slow._tools = [{"name": "alt"}]
+        ok(slow.tools() == [{"name": "alt"}], "mit bekannter Liste: letzte Liste statt Fehler")
+
+        # Sitzung abgelaufen: erst 404, nach neuem initialize klappt tools/list
+        calls = {"init": 0}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):  # noqa: N802
+                body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+                if body.get("method") == "initialize":
+                    calls["init"] += 1
+                    self.send_response(200)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("mcp-session-id", f"s{calls['init']}")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"jsonrpc": "2.0", "id": body.get("id"), "result": {}}).encode())
+                    return
+                if "id" not in body:
+                    self.send_response(202)
+                    self.end_headers()
+                    return
+                if self.headers.get("mcp-session-id") != "s2":
+                    self.send_response(404)
+                    self.end_headers()
+                    self.wfile.write(b'{"jsonrpc":"2.0","error":{"code":-32600,"message":"unknown or missing session"}}')
+                    return
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"jsonrpc": "2.0", "id": body["id"],
+                                             "result": {"tools": [{"name": "folie"}]}}).encode())
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        fresh = mcp_client.MCPServer("sitzung", f"http://127.0.0.1:{srv.server_address[1]}/mcp", None, None)
+        ok([t["name"] for t in fresh.tools()] == ["folie"] and calls["init"] == 2, "abgelaufene Sitzung: neu verbunden")
+        srv.shutdown()
+    finally:
+        mcp_client.LIST_TIMEOUT = old
+        hang.close()
+
+
 def run_all() -> None:
     test_detect_and_open()
     test_token()
@@ -398,6 +470,7 @@ def run_all() -> None:
     test_stdio()
     test_approvals_and_sharing()
     test_chat_tools()
+    test_hanging_server()
 
 
 if __name__ == "__main__":

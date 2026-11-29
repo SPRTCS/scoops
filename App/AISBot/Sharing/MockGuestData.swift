@@ -21,10 +21,10 @@ enum MockGuestData {
     }
 
     static let junaMessages: [Message] = [
-        user("mj_1", "b_juna", demoText("Juna, plan bitte unser Teamwochenende in Köln. Arman ist auch dabei.", en: "Juna, please plan our team weekend in Chicago. Arman is coming too."), 95),
+        user("mj_1", "b_juna", demoText("Juna, plan bitte unser Teamwochenende in Köln. \(DemoUser.firstName) ist auch dabei.", en: "Juna, please plan our team weekend in Chicago. \(DemoUser.firstName) is coming too."), 95),
         Message(id: "mj_2", botId: "b_juna", role: .bot,
-                text: demoText("Gern, Sophie! Ich schlage den **28.–30. November** vor. Arman, passt dir das?", en: "Happy to, Sophie! How about **November 28–30**? Arman, does that work for you?"), createdAt: ago(94)),
-        user("mj_3", "b_juna", demoText("Passt mir gut. Bitte etwas mit Blick auf den Rhein 🙂", en: "Works for me. Something with a view of the lake, please 🙂"), 60, author: (me.id, me.name ?? "Arman")),
+                text: demoText("Gern, Sophie! Ich schlage den **28.–30. November** vor. \(DemoUser.firstName), passt dir das?", en: "Happy to, Sophie! How about **November 28–30**? \(DemoUser.firstName), does that work for you?"), createdAt: ago(94)),
+        user("mj_3", "b_juna", demoText("Passt mir gut. Bitte etwas mit Blick auf den Rhein 🙂", en: "Works for me. Something with a view of the lake, please 🙂"), 60, author: (me.id, me.name ?? DemoUser.firstName)),
         Message(id: "mj_4", botId: "b_juna", role: .status, text: "", createdAt: ago(59),
                 meta: MessageMeta(runId: "r_j1", state: "done", lines: [demoText("Öffnet den Browser", en: "Opens the browser"), demoText("Vergleicht Hotels", en: "Compares hotels")],
                                   usesComputer: true, model: "claude-sonnet-5-5", costUsd: 0.021,
@@ -33,7 +33,7 @@ enum MockGuestData {
                 text: demoText("Ich hab zwei Hotels mit Rheinblick gefunden:\n\n- **Hotel Rheinblick**, 128 € pro Nacht\n- **Deutzer Hof**, 119 € mit Frühstück\n\nSoll ich beim Rheinblick anfragen?",
                               en: "I found two hotels with a lake view:\n\n- **The Lakeview**, $219 per night\n- **River North Inn**, $199 with breakfast\n\nShould I reach out to The Lakeview?"),
                 createdAt: ago(56)),
-        user("mj_6", "b_juna", demoText("Ja, frag beim Rheinblick für 6 Personen an.", en: "Yes, ask The Lakeview about rooms for six."), 12, author: (me.id, me.name ?? "Arman")),
+        user("mj_6", "b_juna", demoText("Ja, frag beim Rheinblick für 6 Personen an.", en: "Yes, ask The Lakeview about rooms for six."), 12, author: (me.id, me.name ?? DemoUser.firstName)),
         Message(id: "mj_7", botId: "b_juna", role: .approval,
                 text: demoText("Mail an Hotel Rheinblick senden", en: "Send email to The Lakeview"), createdAt: ago(11),
                 meta: MessageMeta(approvalId: "ap_juna", title: demoText("Mail an Hotel Rheinblick senden", en: "Send email to The Lakeview"),

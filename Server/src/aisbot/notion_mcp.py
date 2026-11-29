@@ -24,7 +24,6 @@ import base64
 import hashlib
 import json
 import secrets
-import subprocess
 import threading
 import time
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -62,9 +61,8 @@ class KeychainStore:
         self.account = account
 
     def get(self) -> dict:
-        r = subprocess.run(["security", "find-generic-password", "-s", self.service, "-a", self.account, "-w"],
-                           capture_output=True, text=True)
-        raw = r.stdout.strip() if r.returncode == 0 else ""
+        from . import secrets_store  # Schlüsselbund auf macOS, verschlüsselte Datei auf Linux/Docker
+        raw = (secrets_store.get_secret(self.service, self.account) or "").strip()
         if not raw:
             return {}
         try:
@@ -74,14 +72,15 @@ class KeychainStore:
 
     def set(self, data: dict) -> None:
         blob = base64.urlsafe_b64encode(json.dumps(data, separators=(",", ":")).encode()).decode()
-        cmd = f'add-generic-password -U -s "{self.service}" -a "{self.account}" -w "{blob}"\n'
-        r = subprocess.run(["security", "-i"], input=cmd, capture_output=True, text=True)
-        if r.returncode != 0 or "error" in (r.stderr or "").lower():
-            raise NotionAuthError(tx("Notion-Anmeldung konnte nicht im Schlüsselbund gespeichert werden."))
+        from . import secrets_store
+        try:
+            secrets_store.set_secret(self.service, self.account, blob)
+        except RuntimeError:
+            raise NotionAuthError(tx("Notion-Anmeldung konnte nicht im Schlüsselbund gespeichert werden.")) from None
 
     def delete(self) -> None:
-        subprocess.run(["security", "delete-generic-password", "-s", self.service, "-a", self.account],
-                       capture_output=True)
+        from . import secrets_store
+        secrets_store.delete_secret(self.service, self.account)
 
 
 def _b64(data: bytes) -> str:

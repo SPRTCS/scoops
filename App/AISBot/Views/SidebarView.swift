@@ -6,6 +6,7 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searching = false
     @FocusState private var searchFocused: Bool
     @State private var botToDelete: Bot?
@@ -40,9 +41,16 @@ struct SidebarView: View {
                     #endif
                     // iPhone: Suchfeld immer sichtbar über der Chatliste (Scoops und Nachrichten); sonst über die Lupe
                     if searching || standalone { searchField.padding(.horizontal, 12).padding(.bottom, 10) }
-                    // Seite „Heute“ (Freigaben-Postfach) als fester erster Eintrag; bei der Suche nur Scoops
-                    if store.today.available, store.searchText.isEmpty {
-                        TodaySidebarRow(standalone: standalone).padding(.bottom, 12)
+                    // Seite „Heute“ (schmaler) + Braindump-Kachel rechts daneben in ähnlicher Form (App 1.5)
+                    // Passt die Reihe nicht in die Breite (schmale iPad-Seitenleiste, große Schrift): untereinander.
+                    // Sonst wurde der Inhalt breiter als die Seitenleiste und verrutschte seitlich.
+                    if store.searchText.isEmpty, store.today.available || store.supportsBraindump {
+                        ViewThatFits(in: .horizontal) {
+                            if !dynamicTypeSize.isAccessibilitySize { todayBraindumpRow(stacked: false) }
+                            todayBraindumpRow(stacked: true)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 12)
                     }
                     if !store.pinnedEntries.isEmpty { pinnedGrid }
                     ForEach(store.pendingChats) { pending in pendingRow(pending) }
@@ -74,6 +82,8 @@ struct SidebarView: View {
             }
             .scrollIndicators(.never)
             #if os(iOS)
+            // iPhone: Runterwischen schließt die Tastatur der Suche (dort gibt es keinen Knopf dafür)
+            .scrollDismissesKeyboard(.interactively)
             // Oben nur der weiche Scroll-Kanten-Effekt unter den Glas-Knöpfen (siehe `toolbarBackgroundVisibility`)
             .scrollEdgeEffectStyle(.soft, for: .top)
             #endif
@@ -126,7 +136,7 @@ struct SidebarView: View {
             if case .rename(let name) = prompt { sectionName = name } else { sectionName = "" }
         }
         #if os(iOS)
-        .onChange(of: searchFocused) { _, isFocused in store.keyboardVisible = isFocused }
+        .onChange(of: searchFocused) { _, isFocused in store.setKeyboardVisible(isFocused) }
         #endif
         .onChange(of: store.searchFocusRequest) {
             withAnimation(.snappy) { searching = true }
@@ -252,7 +262,7 @@ struct SidebarView: View {
                     }
                     Group {
                         if busy {
-                            Text("Arbeitet …").foregroundStyle(theme.accent)
+                            Text(store.isStopping(bot.id) ? "Wird gestoppt …" : "Arbeitet …").foregroundStyle(theme.accent)
                         } else if let last = bot.lastMessage {
                             Text(sharedPreview(last)).foregroundStyle(theme.textSecondary)
                         } else {
@@ -364,6 +374,23 @@ struct SidebarView: View {
         // iOS: Titel und Knöpfe stehen in der System-Navigationsleiste (siehe toolbar)
         EmptyView()
         #endif
+    }
+
+    /// Heute-Kachel und Braindump-Kachel nebeneinander oder untereinander (siehe Aufruf)
+    private func todayBraindumpRow(stacked: Bool) -> some View {
+        (stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 8))) {
+            if store.today.available {
+                TodaySidebarRow(standalone: standalone)
+            }
+            if store.supportsBraindump {
+                BraindumpSidebarTile(standalone: standalone, fillsWidth: stacked)
+            }
+        }
+        // Nebeneinander ab ~240 pt Inhaltsbreite (Heute kürzt Datum und Zähler, die Zähler brechen notfalls um);
+        // ViewThatFits vergleicht diese Breite mit dem Platz. Damit stehen beide auch in der schmalen iPad-/Duo-
+        // Seitenleiste nebeneinander (zwei angepinnte Scoops pro Reihe), untereinander nur noch schmaler.
+        .frame(idealWidth: stacked ? nil : 240)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     #if os(iOS)
@@ -775,7 +802,8 @@ struct SidebarView: View {
     private func busyLine(_ entry: AppStore.ChatEntry) -> String? {
         switch entry {
         case .bot(let b):
-            return (store.isTyping(b.id) || b.busy) ? String(localized: "Arbeitet …") : nil
+            guard store.isTyping(b.id) || b.busy else { return nil }
+            return store.isStopping(b.id) ? String(localized: "Wird gestoppt …") : String(localized: "Arbeitet …")
         case .group(let g):
             let names = (Set(g.busyIds).union(store.typing[g.id] ?? [])).compactMap { store.bot($0)?.name }.sorted()
             if names.isEmpty { return nil }

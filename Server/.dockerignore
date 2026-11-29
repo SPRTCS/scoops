@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+runs/
+tests/
+*.db
+*.sqlite
+# Geheimnisse und lokale Daten nie ins Image (COPY nimmt ohnehin nur pyproject.toml, uv.lock, README.md und src/)
+.env
+.env.*
+*.enc
+.secret-key
+.secret-salt
+config.json
+*.p8
+*.pem
+vm/
+bin/

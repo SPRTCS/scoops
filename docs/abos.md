@@ -25,8 +25,12 @@ Code bzw. Codex), `tasks.py` (Aufgaben), Tests: `Server/tests/test_abos.py`, Pro
   1.36). Ein auf `~/.claude` gesetzter Wert ginge auch nicht, weil Claude Code dann einen anderen Schlüsselbund-Eintrag
   für den Login sucht. Alte Sitzungen aus dem Arbeitsordner werden nicht übernommen; der Chat startet dann einmal frisch
   mit dem bisherigen Verlauf.
-- **Gäste geteilter Scoops** laufen nie über das Abo des Admins (immer API-Schlüssel mit Gast-Tageslimit): Das Abo ist
-  persönlich und wird nicht an andere weitergereicht.
+- **Gäste geteilter Scoops** laufen standardmäßig nicht über das Abo des Admins (API-Schlüssel mit Gast-Tageslimit): Die
+  Abo-Bedingungen von Anthropic und OpenAI erlauben nur die eigene Nutzung. Seit Server 1.5 kann der Admin pro Scoop
+  „Gäste über mein Abo“ einschalten (`guest_abo`, Profil → Teilen; Hinweis auf das Sperr-Risiko in der App). Dann gehen
+  Gast-Läufe über das Abo, aber weiter nur mit den Werkzeugen für Geteilte: keine eingebauten Datei-Werkzeuge, kein
+  Computer Use von Codex, kein Bildwerkzeug. Das Tageslimit zählt dann nur API-Kosten (`usage.billing` ≠ `abo`), etwa
+  nach einem Ausweichen auf die API bei Abo-Limit.
 - Abo-Login-Ordner und -Dateien sind für Aufgaben, Chat-Datei-Werkzeuge und Shell-Sandbox immer gesperrt, auch mit
   Bereich „Überall“ (`tasks.server_private_paths`, `access.is_secret`).
 
@@ -68,7 +72,7 @@ Arbeitsordner mit Hinweis auf `AUFTRAG.md` (eine Session gehört zu einem Weg).
 | Bildschirm von OpenAI-Scoops im Codex-Weg am Server-Mac | **Abo** (Computer Use von Codex, ab 1.36) | VM/anderer Mac: `bildschirm` wie bisher |
 | Gruppen-Routing (wer antwortet) | **Abo** (Claude Code, ein kurzer Aufruf) | bei Fehlern API |
 | Initiative des Haupt-Scoops, Erinnerungen, Freigabe-Fortsetzungen | **Abo** | normale Chat-Läufe |
-| Gast-Läufe geteilter Scoops | API | Abo ist persönlich (auch keine Bildwerkzeuge) |
+| Gast-Läufe geteilter Scoops | API; Abo nur mit Schalter `guest_abo` | Abo ist persönlich (auch keine Bildwerkzeuge) |
 | „Mach weiter“ nach abgebrochenem **API**-Lauf | API | setzt den gespeicherten API-Verlauf fort |
 | Sprechmodus (`live_voice.py`, GPT-Live-1), Telefon (Lucy) | API | kein Abo-Weg |
 | Diktat (`/api/transcribe`) | API | kein Abo-Weg |
@@ -153,6 +157,14 @@ Arbeitsordner mit Hinweis auf `AUFTRAG.md` (eine Session gehört zu einem Weg).
   (`claude_agent_sdk/_bundled/claude`), `openai-codex-cli-bin` die Codex-CLI (`codex_cli_bin/bin/codex`).
   `build-server-runtime.sh` installiert beide aus `uv.lock`, `build-server-dmg.sh` signiert sie (docs/aufgaben.md);
   eine eigene Installation ist nicht nötig.
+
+## Linux und Docker (v1.5)
+
+Ohne Mac-Oberfläche öffnet der Server kein Terminal-Fenster. `POST …/login` antwortet dann mit Status 400 und dem
+Befehl, den die App anzeigt: `docker compose exec -it ais-scoops scoops abo-login claude|chatgpt`
+(`abos.cli_login`). Er startet denselben offiziellen Login im Terminal des Servers; Codex nimmt dort den Gerätecode
+(`codex login --device-auth`), weil der Rückruf an localhost:1455 auf einem entfernten Server nicht erreichbar ist.
+Die Logins liegen im Volume (`HOME=/data/home`). Details: docs/docker.md.
 
 ## API (v1.30)
 

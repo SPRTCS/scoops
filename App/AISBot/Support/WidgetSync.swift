@@ -5,8 +5,10 @@ import WidgetKit
 
 extension AppStore {
     /// Kompakter Stand für Widgets und Live Activities.
+    /// Eigene und mit mir geteilte Scoops; geteilte nur zur Auswahl in Widgets (`WidgetBot.shared`).
     var widgetSnapshot: WidgetSnapshot {
-        let list = bots.map { b -> WidgetBot in
+        let own = Set(bots.map(\.id))
+        let list = (bots + sharedBots.filter { !own.contains($0.id) }).map { b -> WidgetBot in
             let running = messages[b.id]?.last(where: { $0.role == .status && $0.isRunning })
                 ?? (b.lastMessage?.isRunning == true ? b.lastMessage : nil)
             let busy = isBusy(b.id)
@@ -17,7 +19,8 @@ extension AppStore {
                              runId: busy ? running?.meta.runId : nil,
                              unread: b.unread,
                              lastMessagePreview: b.lastMessage.map { $0.previewText },
-                             lastMessageAt: b.lastMessage?.createdAt ?? b.createdAt)
+                             lastMessageAt: b.lastMessage?.createdAt ?? b.createdAt,
+                             shared: own.contains(b.id) ? nil : true)
         }
         return WidgetSnapshot(generatedAt: .distantPast, userName: userName, bots: list)
     }

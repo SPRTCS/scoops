@@ -93,6 +93,7 @@ class RunCtx:
     computer: object | None = None
     used_computer: bool = False
     escalate_to: str | None = None
+    thought: Callable[[str], None] | None = None  # Denk-Zusammenfassungen für die Statuskarte (thoughts.py)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def get_computer(self):
@@ -245,7 +246,7 @@ def _escalate_tool(target: str) -> ExtraTool:
 
 
 def prepare(extra_tools, mcp_hub, hub, allow_computer: bool, escalation_model: str | None, on_line, cancel, holder: str,
-            access) -> tuple[RunCtx, list[str]]:
+            access, on_thought=None) -> tuple[RunCtx, list[str]]:
     """Werkzeuge und Laufzustand eines Abo-Chat-Laufs: Scoops-Werkzeuge, verbundene Apps, Bildschirm, Verstärkung."""
     lines: list[str] = []
 
@@ -257,7 +258,8 @@ def prepare(extra_tools, mcp_hub, hub, allow_computer: bool, escalation_model: s
 
     tools = {t.schema["name"]: t for t in (extra_tools or [])}
     tools.update({k: v for k, v in hub_tools(mcp_hub, line).items() if k not in tools})
-    ctx = RunCtx(tools=tools, line=line, cancel=cancel, hub=hub, holder=holder, allow_computer=allow_computer, access=access)
+    ctx = RunCtx(tools=tools, line=line, cancel=cancel, hub=hub, holder=holder, allow_computer=allow_computer, access=access,
+                 thought=on_thought)
     if allow_computer and hub is not None:
         w, h = hub.screen_size()
         tools["bildschirm"] = screen_tool(lambda: ctx, w, h)
@@ -377,6 +379,7 @@ class ClaudeCodeEngine:
             effort: str = "low", work_effort: str | None = "medium", extra_tools: list[ExtraTool] | None = None,
             mcp_hub=None, budget: float = 1.0, max_steps: int = 150, holder: str = "cli",
             on_line: Callable[[str], None] | None = None, on_text: Callable[[str], None] | None = None,
+            on_thought: Callable[[str], None] | None = None,
             cancel: threading.Event | None = None, hub: ComputerHub | None = None, allow_computer: bool = True,
             allow_web: bool = True, session_key: str | None = None, session_id: str | None = None,
             fresh_messages: list[dict] | None = None, access=None, **_ignored) -> Outcome:
@@ -390,7 +393,7 @@ class ClaudeCodeEngine:
             raise abos.SubscriptionUnavailable("claude", tx("Claude Code ist nicht mit einem Claude-Abo angemeldet."))
         hub = hub or self.api.hub
         ctx, lines = prepare(extra_tools, mcp_hub, hub, allow_computer, escalation_model if escalation_model != model else None,
-                             on_line, cancel, holder, access)
+                             on_line, cancel, holder, access, on_thought)
         tools, box = ctx.tools, [ctx]
         sys_text = system if isinstance(system, str) else "\n\n".join(b.get("text", "") for b in system
                                                                      if b.get("type") == "text")
@@ -469,6 +472,7 @@ class ClaudeCodeEngine:
             model=model, cwd=wd, resume=None if fresh else session_id, setting_sources=[], strict_mcp_config=True,
             system_prompt=sys_text, tools=builtin, mcp_servers={"scoops": server},
             can_use_tool=can_use_tool, permission_mode="default", max_turns=max_steps,
+            thinking={"type": "adaptive", "display": "summarized"},  # Gedanken in der Statuskarte (thoughts.py)
             effort=effort, env=abos.claude_env({"DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1",
                                                 "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
                                                 "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
@@ -606,7 +610,10 @@ class ClaudeCodeEngine:
                             err_kind = "auth"
                             err_text = err_text or tx("Claude-Code-Anmeldung abgelaufen")
                         for b in m.content:
-                            if isinstance(b, ToolUseBlock):
+                            if type(b).__name__ == "ThinkingBlock":
+                                if ctx.thought and (getattr(b, "thinking", "") or "").strip():
+                                    ctx.thought(b.thinking)
+                            elif isinstance(b, ToolUseBlock):
                                 if b.name == "WebSearch":
                                     q = str((b.input or {}).get("query") or "")
                                     ctx.line(tx("Sucht im Web: {query}", query=q[:50]) if q else tx("Sucht im Web"))
@@ -840,6 +847,7 @@ class CodexChatEngine:
             effort: str = "low", work_effort: str | None = "medium", extra_tools: list[ExtraTool] | None = None,
             mcp_hub=None, budget: float = 1.0, max_steps: int = 120, holder: str = "cli",
             on_line: Callable[[str], None] | None = None, on_text: Callable[[str], None] | None = None,
+            on_thought: Callable[[str], None] | None = None,
             cancel: threading.Event | None = None, hub: ComputerHub | None = None, allow_computer: bool = True,
             allow_web: bool = True, session_key: str | None = None, session_id: str | None = None,
             fresh_messages: list[dict] | None = None, access=None, codex_cu: dict | None = None,
@@ -855,7 +863,7 @@ class CodexChatEngine:
         if not st.get("subscription"):
             raise abos.SubscriptionUnavailable("openai", tx("Codex ist nicht mit ChatGPT angemeldet."))
         hub = hub or self.api.hub
-        ctx, lines = prepare(extra_tools, mcp_hub, hub, allow_computer, None, on_line, cancel, holder, None)
+        ctx, lines = prepare(extra_tools, mcp_hub, hub, allow_computer, None, on_line, cancel, holder, None, on_thought)
         tools = ctx.tools
         cu = dict(codex_cu or {})
         use_cu = bool(cu.get("use")) and allow_computer and hub is not None and "bildschirm" in tools
@@ -978,7 +986,8 @@ class CodexChatEngine:
               gate=None, images=None) -> tuple[str, str]:
         from .bilder import is_image_item
         from .tasks import _codex_line
-        handle = thread.turn(items, effort=effort if effort in ("low", "medium", "high") else "medium")
+        handle = thread.turn(items, effort=effort if effort in ("low", "medium", "high") else "medium",
+                             summary="auto" if ctx.thought else None)
         stop_flag = {"done": False}
 
         def watch() -> None:
@@ -1019,6 +1028,11 @@ class CodexChatEngine:
                         images.completed(it, ctx.line)  # Bibliothek, Arbeitsordner, Karte im Chat
                     if type(it).__name__ == "AgentMessageThreadItem":
                         final = getattr(it, "text", "") or final
+                    elif type(it).__name__ == "ReasoningThreadItem" and ctx.thought:
+                        from .thoughts import from_codex_item
+                        text = from_codex_item(it)
+                        if text:
+                            ctx.thought(text)
                 elif ev.method == "thread/tokenUsage/updated":
                     tu = getattr(p, "token_usage", None) or getattr(p, "tokenUsage", None)
                     last_total = getattr(tu, "last", None) or last_total

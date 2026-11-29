@@ -32,7 +32,7 @@ import re
 import threading
 import time
 
-from . import i18n
+from . import i18n, sharing
 from .db import now_iso
 from .i18n import tx
 
@@ -273,9 +273,13 @@ def _apply(service, chat_id: str, message_id: str, old_text: str, guest) -> None
     guest_opts = {"guest": {"user_id": guest.user_id, "name": guest.name, "role": guest.role}} if guest else {}
     edited = dict(meta.get("edited") or {"at": now_iso()})
 
+    # Privater Gast-Chat (`p_<bot_id>__<user_id>`, v1.5): antworten muss der Scoop, nicht die interne Chat-ID
+    priv = sharing.parse_private_chat_id(chat_id)
+    actor_id = priv[0] if priv else chat_id
+
     if not still_running and clean_followers(followers):
         # -- Neu antworten: alles nach der Nachricht verwerfen ------------------------------------
-        actors = [chat_id]
+        actors = [actor_id]
         if group:
             g = db.group_row(chat_id)
             actors = json.loads(g["members"]) if g else []
@@ -306,7 +310,7 @@ def _apply(service, chat_id: str, message_id: str, old_text: str, guest) -> None
             for actor in service._route(chat_id, text, replied):
                 service.enqueue(chat_id, actor)
         elif not meta.get("to_people"):
-            service.enqueue(chat_id, chat_id, opts=dict(guest_opts))
+            service.enqueue(chat_id, actor_id, opts=dict(guest_opts))
         return
 
     # -- Korrektur: nichts zurücknehmen, dem Scoop die neue Fassung als Auftrag geben --------------
@@ -335,7 +339,7 @@ def _apply(service, chat_id: str, message_id: str, old_text: str, guest) -> None
         for actor in actors or service._route(chat_id, text):
             service.enqueue(chat_id, actor)
     else:
-        service.enqueue(chat_id, chat_id, opts=dict(guest_opts))
+        service.enqueue(chat_id, actor_id, opts=dict(guest_opts))
 
 
 def _cut(s: str, limit: int) -> str:

@@ -403,18 +403,25 @@ nonisolated struct SharingSettings: Decodable, Equatable, Sendable {
 
     var guestTools: GuestTools
     var guestBudget: Double
+    /// v1.5: `"shared"` (gemeinsamer Chat) oder `"private"` (eigener Chat pro Person)
+    var chatMode: String?
+    /// Läufe von Gästen über das KI-Abo des Inhabers (Standard aus; ältere Server: immer aus)
+    var guestAbo = false
     var options: Options
 
-    init(guestTools: GuestTools, guestBudget: Double, options: Options) {
-        self.guestTools = guestTools; self.guestBudget = guestBudget; self.options = options
+    init(guestTools: GuestTools, guestBudget: Double, chatMode: String? = "shared", options: Options, guestAbo: Bool = false) {
+        self.guestTools = guestTools; self.guestBudget = guestBudget; self.chatMode = chatMode; self.options = options
+        self.guestAbo = guestAbo
     }
 
-    private enum CodingKeys: String, CodingKey { case guestTools, guestBudget, options }
+    private enum CodingKeys: String, CodingKey { case guestTools, guestBudget, chatMode, guestAbo, options }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guestTools = (try? c.decodeIfPresent(GuestTools.self, forKey: .guestTools)) ?? .standard
         guestBudget = (try? c.decodeIfPresent(Double.self, forKey: .guestBudget)) ?? 2
+        chatMode = (try? c.decodeIfPresent(String.self, forKey: .chatMode)) ?? "shared"
+        guestAbo = ((try? c.decodeIfPresent(Bool.self, forKey: .guestAbo)) ?? nil) ?? false
         options = (try? c.decodeIfPresent(Options.self, forKey: .options)) ?? Options()
     }
 }

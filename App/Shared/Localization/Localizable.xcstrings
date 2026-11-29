@@ -1527,6 +1527,37 @@
         }
       }
     },
+    "%lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld %2$@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%lld Abschnitte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sections"
+          }
+        }
+      }
+    },
+    "%lld Aktionen aus dem Braindump angelegt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created %lld actions from Braindump"
+          }
+        }
+      }
+    },
     "%lld Apps" : {
       "comment" : "Anzahl Apps, z. B. „2 Apps“",
       "localizations" : {
@@ -2525,6 +2556,16 @@
       },
       "shouldTranslate" : false
     },
+    "%lld Vorschläge aus deinem Braindump erkannt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found %lld suggestions from your Braindump."
+          }
+        }
+      }
+    },
     "%lld Werkzeuge" : {
       "localizations" : {
         "de" : {
@@ -3064,6 +3105,43 @@
         }
       }
     },
+    "%lld wiederhergestellt, %lld entfernt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld wiederhergestellt, %2$lld entfernt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld restored, %lld removed"
+          }
+        }
+      }
+    },
+    "%lld/%lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%lld× ausgelöst" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Triggered %lld×"
+          }
+        }
+      }
+    },
     "%lld× genutzt" : {
       "comment" : "Wie oft eine Fähigkeit genutzt wurde",
       "localizations" : {
@@ -3407,6 +3485,16 @@
         }
       }
     },
+    "Abgefangene Aktionen (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intercepted actions (%lld)"
+          }
+        }
+      }
+    },
     "Abgelegt, nichts geht verloren" : {
       "localizations" : {
         "en" : {
@@ -3580,6 +3668,16 @@
         }
       }
     },
+    "Abos & Nutzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subs & Usage"
+          }
+        }
+      }
+    },
     "Accessoire" : {
       "localizations" : {
         "en" : {
@@ -3696,6 +3794,16 @@
         }
       }
     },
+    "Alle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
     "Alle %lld Schritte zeigen" : {
       "localizations" : {
         "en" : {
@@ -3732,6 +3840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show All Files"
+          }
+        }
+      }
+    },
+    "Alle Gäste und du schreiben im selben Verlauf mit %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All guests and you write in the same conversation with %@."
           }
         }
       }
@@ -3922,6 +4040,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed in as %@. Next, we’ll connect your server."
+          }
+        }
+      }
+    },
+    "Als Hintergrund-Aufgabe starten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start as background task"
           }
         }
       }
@@ -4909,6 +5037,16 @@
         }
       }
     },
+    "Art" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
     "Auch für geteilte Scoops" : {
       "localizations" : {
         "en" : {
@@ -5145,6 +5283,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Task ended"
+          }
+        }
+      }
+    },
+    "Aufgabe eines geteilten Scoops. Prüfen, starten und anhalten kann %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task of a shared Scoop. Only %@ can review, start, or stop it."
+          }
+        }
+      }
+    },
+    "Aufgabe eines geteilten Scoops. Prüfen, starten und anhalten kann nur der Inhaber." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task of a shared Scoop. Only the owner can review, start, or stop it."
           }
         }
       }
@@ -5477,6 +5635,16 @@
         }
       }
     },
+    "Aufnahme beenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop recording"
+          }
+        }
+      }
+    },
     "Aufschlüsselung" : {
       "localizations" : {
         "en" : {
@@ -5644,6 +5812,16 @@
         }
       }
     },
+    "Ausgewählte anlegen (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create selected (%lld)"
+          }
+        }
+      }
+    },
     "Ausklappen" : {
       "localizations" : {
         "en" : {
@@ -5660,6 +5838,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usage %@%%"
+          }
+        }
+      }
+    },
+    "Auslöser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Triggers"
+          }
+        }
+      }
+    },
+    "Auslöser nicht gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trigger not found"
+          }
+        }
+      }
+    },
+    "Auslöser starten %@ automatisch bei Ereignissen – per Webhook, wenn neue Dateien in einem Ordner landen oder vor Terminen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Triggers start %@ automatically on events – via webhook, when new files arrive in a folder, or before calendar events."
+          }
+        }
+      }
+    },
+    "Auslöser „%@“ getestet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tested trigger “%@”"
           }
         }
       }
@@ -5764,6 +5982,26 @@
         }
       }
     },
+    "Auswahl" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selection"
+          }
+        }
+      }
+    },
+    "Auswahl bestätigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm selection"
+          }
+        }
+      }
+    },
     "Auswählen" : {
       "localizations" : {
         "en" : {
@@ -5781,6 +6019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatic"
+          }
+        }
+      }
+    },
+    "Automatisch (App-Sprache)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic (App Language)"
           }
         }
       }
@@ -5852,6 +6100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beret"
+          }
+        }
+      }
+    },
+    "Beantwortet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answered"
           }
         }
       }
@@ -6064,6 +6322,16 @@
         }
       }
     },
+    "Belege sortieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort receipts"
+          }
+        }
+      }
+    },
     "Beliebt" : {
       "comment" : "Kategorie in „Apps verbinden“",
       "localizations" : {
@@ -6085,12 +6353,32 @@
         }
       }
     },
+    "Benenne neue PDF-Rechnungen sauber um und fasse den Betrag zusammen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename new PDF invoices cleanly and summarize the amount."
+          }
+        }
+      }
+    },
     "Benutzer" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Username"
+          }
+        }
+      }
+    },
+    "Benutzerdefiniert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
           }
         }
       }
@@ -6742,6 +7030,46 @@
         }
       }
     },
+    "Braindump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braindump"
+          }
+        }
+      }
+    },
+    "Braindump (⇧⌘B)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braindump (⇧⌘B)"
+          }
+        }
+      }
+    },
+    "Braindump aufnehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Braindump"
+          }
+        }
+      }
+    },
+    "Braindump starten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Braindump"
+          }
+        }
+      }
+    },
     "Braucht %@" : {
       "localizations" : {
         "en" : {
@@ -6926,6 +7254,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Chat"
+          }
+        }
+      }
+    },
+    "Chat-Modus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat mode"
           }
         }
       }
@@ -7206,6 +7544,22 @@
         }
       }
     },
+    "Danach weiter an %@ (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Danach weiter an %1$@ (%2$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then hand off to %1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "Danke!" : {
       "localizations" : {
         "en" : {
@@ -7272,6 +7626,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The result isn’t right yet. Check it critically against the brief, improve it, and write a new final report."
+          }
+        }
+      }
+    },
+    "Das Ergebnis und alle Ergebnisdateien dieser Aufgabe werden an den nächsten Scoop übergeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The report and all output files of this task will be handed off to the next Scoop."
           }
         }
       }
@@ -7436,6 +7800,16 @@
         }
       }
     },
+    "Datei oder PDF hochladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload file or PDF"
+          }
+        }
+      }
+    },
     "Datei …" : {
       "localizations" : {
         "en" : {
@@ -7492,6 +7866,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Files your Scoops save and the results of their tasks end up there in addition to the library (subfolders “Dateien” and “Aufgaben”)."
+          }
+        }
+      }
+    },
+    "Dateimuster (z. B. *.pdf)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File pattern (e.g. *.pdf)"
+          }
+        }
+      }
+    },
+    "Dateiänderungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File changes"
+          }
+        }
+      }
+    },
+    "Dateiänderungen (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File changes (%lld)"
+          }
+        }
+      }
+    },
+    "Dateiänderungen rückgängig machen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo file changes?"
           }
         }
       }
@@ -8063,6 +8477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The account service didn’t report a server. Please try again."
+          }
+        }
+      }
+    },
+    "Der Pfad muss innerhalb deines Home-Ordners liegen (z. B. ~/Downloads/Belege)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The path must be inside your home folder (e.g. ~/Downloads/Receipts)."
           }
         }
       }
@@ -9030,6 +9454,16 @@
         }
       }
     },
+    "Dieser Monat %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month %@"
+          }
+        }
+      }
+    },
     "Dieser Monat, teuerste zuerst. Geteilte Scoops zeigen im Profil die Kosten pro Person." : {
       "localizations" : {
         "en" : {
@@ -9110,6 +9544,16 @@
         }
       }
     },
+    "Diktat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation"
+          }
+        }
+      }
+    },
     "Diktat beenden" : {
       "localizations" : {
         "en" : {
@@ -9130,12 +9574,32 @@
         }
       }
     },
+    "Diktieren (gedrückt halten für die Sprache)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictate (press and hold to choose the language)"
+          }
+        }
+      }
+    },
     "Diktieren oder schreiben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dictate or Type"
+          }
+        }
+      }
+    },
+    "Diktiersprache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation Language"
           }
         }
       }
@@ -9171,12 +9635,42 @@
         }
       }
     },
+    "Dokument" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document"
+          }
+        }
+      }
+    },
+    "Dokument nicht gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document not found"
+          }
+        }
+      }
+    },
     "Dokumente" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Documents"
+          }
+        }
+      }
+    },
+    "Dokumente (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documents (%lld)"
           }
         }
       }
@@ -9430,6 +9924,16 @@
         }
       }
     },
+    "Eigene .scoop-Datei wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your own .scoop file"
+          }
+        }
+      }
+    },
     "Eigene Farbe" : {
       "localizations" : {
         "en" : {
@@ -9466,6 +9970,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Own Scoops"
+          }
+        }
+      }
+    },
+    "Eigener Chat pro Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private chat per person"
+          }
+        }
+      }
+    },
+    "Eigener Chat pro Person aktiv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private chat per person enabled"
           }
         }
       }
@@ -9516,16 +10040,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A Scoop with its work status and latest message. Also available as a round Lock Screen widget."
-          }
-        }
-      }
-    },
-    "Eine .scoop-Datei öffnen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a .scoop file"
           }
         }
       }
@@ -9883,6 +10397,16 @@
         }
       }
     },
+    "Entwurf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft"
+          }
+        }
+      }
+    },
     "Er bekommt einen Namen, einen Charakter und ein eigenes Gedächtnis. Was er für dich erledigt, siehst du dann hier." : {
       "localizations" : {
         "en" : {
@@ -9899,6 +10423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It’s online, but the app doesn’t know how to reach it yet. In the assistant on your Mac, open the “Remote Access” step and choose how you want to reach it."
+          }
+        }
+      }
+    },
+    "Er wird dein Haupt-Scoop und behält für dich den Überblick." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It becomes your main Scoop and keeps track of everything for you."
           }
         }
       }
@@ -9941,6 +10475,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reminder"
+          }
+        }
+      }
+    },
+    "Erkannte Aktionen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected actions"
           }
         }
       }
@@ -10229,6 +10773,16 @@
         }
       }
     },
+    "Fasst jeden Werktag um 7:30 zusammen, was heute ansteht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarizes what’s coming up every weekday at 7:30."
+          }
+        }
+      }
+    },
     "Fast geschafft" : {
       "localizations" : {
         "en" : {
@@ -10424,6 +10978,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bow Tie"
+          }
+        }
+      }
+    },
+    "Folgeaufgabe aus einer Aufgaben-Kette" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow-up task from a task chain"
+          }
+        }
+      }
+    },
+    "Folgeauftrag (optional)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow-up prompt (optional)"
           }
         }
       }
@@ -10904,12 +11478,42 @@
         }
       }
     },
+    "Galerie oder .scoop-Datei öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open gallery or .scoop file"
+          }
+        }
+      }
+    },
     "Gast" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guest"
+          }
+        }
+      }
+    },
+    "Gedanke: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thought: %@"
+          }
+        }
+      }
+    },
+    "Gedanken einsprechen oder tippen → Aufgaben & Termine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speak or type thoughts → tasks & reminders"
           }
         }
       }
@@ -10931,6 +11535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Memory, chat history, files, vault, connection accounts and tokens, standing approvals, permissions, and costs."
+          }
+        }
+      }
+    },
+    "Geheimnis (nur einmal sichtbar)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret (shown only once)"
           }
         }
       }
@@ -10962,6 +11576,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deleted Scoop"
+          }
+        }
+      }
+    },
+    "Gemeinsamer Chat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared chat"
+          }
+        }
+      }
+    },
+    "Gemeinsamer Chat aktiv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared chat enabled"
           }
         }
       }
@@ -11860,12 +12494,32 @@
         }
       }
     },
+    "Heute sortieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort Today"
+          }
+        }
+      }
+    },
     "Heute, %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today, %@"
+          }
+        }
+      }
+    },
+    "Heute, alles ruhig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, all quiet"
           }
         }
       }
@@ -12172,6 +12826,16 @@
         }
       }
     },
+    "Im Header „X-Scoops-Secret“ oder „Authorization: Bearer <Geheimnis>“ mitschicken." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send in header “X-Scoops-Secret” or “Authorization: Bearer <secret>”."
+          }
+        }
+      }
+    },
     "Im Netz suchen und lesen" : {
       "localizations" : {
         "en" : {
@@ -12319,6 +12983,16 @@
         }
       }
     },
+    "In Aktionen zerlegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break into actions"
+          }
+        }
+      }
+    },
     "In Arbeit" : {
       "comment" : "Spalte im Board: laufende Aufgaben",
       "localizations" : {
@@ -12350,12 +13024,12 @@
         }
       }
     },
-    "In der App unter „Nutzung und Verbrauch“ laden." : {
+    "In der App unter „Abos & Nutzung“ laden." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Load them in the app under “Usage and Costs.”"
+            "value" : "Load them in the app under “Subs & Usage.”"
           }
         }
       }
@@ -12390,6 +13064,16 @@
         }
       }
     },
+    "In der Wissensbasis suchen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search knowledge base…"
+          }
+        }
+      }
+    },
     "In dieser Kategorie gibt es keine Apps." : {
       "localizations" : {
         "en" : {
@@ -12406,6 +13090,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "During this time, your Main Scoop doesn’t reach out on its own."
+          }
+        }
+      }
+    },
+    "Inhalt (Markdown oder Text) …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Content (Markdown or text)…"
           }
         }
       }
@@ -12470,6 +13164,16 @@
         }
       }
     },
+    "Jeder Gast hat einen eigenen Verlauf mit %@. Gäste sehen weder deine Nachrichten noch die anderer Gäste; das Wissen des Scoops teilen alle." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each guest has their own conversation with %@. Guests cannot see your messages or other guests’ messages; everyone shares the Scoop’s knowledge base."
+          }
+        }
+      }
+    },
     "Jemand" : {
       "comment" : "Suchtreffer: unbekannter Absender",
       "localizations" : {
@@ -12498,6 +13202,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Run Now"
+          }
+        }
+      }
+    },
+    "Jetzt echt ausführen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run for real now"
           }
         }
       }
@@ -12549,6 +13263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI Subscriptions"
+          }
+        }
+      }
+    },
+    "Kalender" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar"
           }
         }
       }
@@ -13273,6 +13997,16 @@
         }
       }
     },
+    "Kosten & Nutzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Costs & Usage"
+          }
+        }
+      }
+    },
     "Kosten nach Typ" : {
       "localizations" : {
         "en" : {
@@ -13519,6 +14253,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create your first Scoop. It gets a name, a personality, and its own memory."
+          }
+        }
+      }
+    },
+    "Lege Handbücher, Preislisten, Notizen oder Webseiten ab. %@ durchsucht sie automatisch – auch für Gäste, ohne Zugriff auf deinen Rechner." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Store manuals, price lists, notes, or web pages. %@ searches them automatically – even for guests, without access to your computer."
+          }
+        }
+      }
+    },
+    "Lege an …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating…"
           }
         }
       }
@@ -14161,6 +14915,16 @@
         }
       }
     },
+    "Läuft · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running · %@"
+          }
+        }
+      }
+    },
     "Läuft über die AIS-Scoops-App auf deinem iPhone. Öffne sie dort einmal und erlaube Home, Wecker und Standort." : {
       "localizations" : {
         "en" : {
@@ -14394,6 +15158,16 @@
         }
       }
     },
+    "Marken-Leitfaden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brand guide"
+          }
+        }
+      }
+    },
     "Marketing" : {
       "comment" : "Kategorie in „Apps verbinden“",
       "localizations" : {
@@ -14445,6 +15219,26 @@
         }
       }
     },
+    "Mehr: Neu, Suche, Apps verbinden, Aufgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More: New, Search, Connect Apps, Tasks"
+          }
+        }
+      }
+    },
+    "Mehr: Tastatur schließen, Neu, Suche, Apps verbinden, Aufgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More: Hide Keyboard, New, Search, Connect Apps, Tasks"
+          }
+        }
+      }
+    },
     "Melde dich an" : {
       "localizations" : {
         "en" : {
@@ -14481,6 +15275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in with Apple in Settings → Account to share Scoops."
+          }
+        }
+      }
+    },
+    "Melde neue Zahlungen kurz im Chat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefly report new payments in chat."
           }
         }
       }
@@ -14867,6 +15671,16 @@
         }
       }
     },
+    "Morgenbriefing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morning briefing"
+          }
+        }
+      }
+    },
     "Mund" : {
       "localizations" : {
         "en" : {
@@ -14898,12 +15712,32 @@
         }
       }
     },
+    "Nach Abnahme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After acceptance"
+          }
+        }
+      }
+    },
     "Nach Quelle" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "By Source"
+          }
+        }
+      }
+    },
+    "Nach Scoop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Scoop"
           }
         }
       }
@@ -14924,6 +15758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filter by Type"
+          }
+        }
+      }
+    },
+    "Nach Zeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Time"
           }
         }
       }
@@ -15183,12 +16027,42 @@
         }
       }
     },
+    "Neu angelegte Dateien im Aufgabenordner werden entfernt und geänderte Dateien auf den Stand vor dem Start zurückgesetzt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newly created files in the task folder will be removed and modified files restored to their state before the task started."
+          }
+        }
+      }
+    },
     "Neu anmelden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign In Again"
+          }
+        }
+      }
+    },
+    "Neu indexieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reindex"
+          }
+        }
+      }
+    },
+    "Neu indexiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reindexed"
           }
         }
       }
@@ -15289,6 +16163,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Design a New Scoop"
+          }
+        }
+      }
+    },
+    "Neuer Auslöser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New trigger"
           }
         }
       }
@@ -15625,6 +16509,16 @@
         }
       }
     },
+    "Nicht weitergeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not hand off"
+          }
+        }
+      }
+    },
     "Nicht übernommen" : {
       "localizations" : {
         "en" : {
@@ -15651,6 +16545,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Results"
+          }
+        }
+      }
+    },
+    "Nichts gesendet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing sent"
           }
         }
       }
@@ -15746,12 +16650,32 @@
         }
       }
     },
+    "Noch kein Wissen hinterlegt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No knowledge added yet"
+          }
+        }
+      }
+    },
     "Noch keine App verbunden." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No apps connected yet."
+          }
+        }
+      }
+    },
+    "Noch keine Auslöser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No triggers yet"
           }
         }
       }
@@ -15896,6 +16820,26 @@
         }
       }
     },
+    "Notiz fürs Wissen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knowledge note"
+          }
+        }
+      }
+    },
+    "Notiz hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add note"
+          }
+        }
+      }
+    },
     "Nummern, Mailadressen und Geburtstage nachschlagen" : {
       "localizations" : {
         "en" : {
@@ -16026,22 +16970,22 @@
         }
       }
     },
-    "Nutzung und Verbrauch" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usage and Costs"
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Oder Gedanken, Meeting-Notizen, To-dos hier eintippen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or type thoughts, meeting notes, or to-dos here…"
           }
         }
       }
@@ -16279,6 +17223,16 @@
         }
       }
     },
+    "Optional: Gibt das Ergebnis automatisch als neue Aufgabe an einen anderen Scoop weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: Automatically hands off the result as a new task to another Scoop."
+          }
+        }
+      }
+    },
     "Optional: Mit einem Konto siehst du deine Server auf jedem Gerät und verbindest dich ohne Token. Deine jetzige Verbindung bleibt bestehen." : {
       "localizations" : {
         "en" : {
@@ -16366,6 +17320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change folder"
+          }
+        }
+      }
+    },
+    "Ordner überwachen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch folder"
           }
         }
       }
@@ -16567,6 +17531,16 @@
         }
       }
     },
+    "Pfad (z. B. ~/Downloads/Belege)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Path (e.g. ~/Downloads/Receipts)"
+          }
+        }
+      }
+    },
     "Pfeil" : {
       "comment" : "Form des Maskottchens",
       "localizations" : {
@@ -16585,16 +17559,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pink"
-          }
-        }
-      }
-    },
-    "Pip ist schon da und hilft dir beim Start. Jetzt gestaltest du deinen ganz eigenen Scoop." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pip is already here to help you get started. Now design a Scoop that’s all your own."
           }
         }
       }
@@ -16649,6 +17613,16 @@
         }
       }
     },
+    "Platzhalter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placeholders"
+          }
+        }
+      }
+    },
     "Preis geschätzt" : {
       "localizations" : {
         "en" : {
@@ -16696,6 +17670,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preview"
+          }
+        }
+      }
+    },
+    "Probelauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry run"
+          }
+        }
+      }
+    },
+    "Probelauf gestartet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry run started"
+          }
+        }
+      }
+    },
+    "Probelauf: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry run: %@"
           }
         }
       }
@@ -17286,6 +18290,26 @@
         }
       }
     },
+    "Routine aktivieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable routine"
+          }
+        }
+      }
+    },
+    "Routine aktiviert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routine enabled"
+          }
+        }
+      }
+    },
     "Routine anlegen" : {
       "localizations" : {
         "en" : {
@@ -17302,6 +18326,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Routine ran"
+          }
+        }
+      }
+    },
+    "Routine läuft jetzt echt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routine is now running for real"
           }
         }
       }
@@ -17397,6 +18431,16 @@
         }
       }
     },
+    "Ruhiger, präziser Tonfall – kurze Sätze ohne Floskeln." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calm, concise tone – short sentences without filler."
+          }
+        }
+      }
+    },
     "Ruht" : {
       "comment" : "Scoop arbeitet gerade nicht",
       "localizations" : {
@@ -17456,6 +18500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Question for you"
+          }
+        }
+      }
+    },
+    "Rückgängig machen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }
@@ -17766,12 +18820,12 @@
         }
       }
     },
-    "Scoop aus einer Vorlagen-Datei (.scoop) anlegen" : {
+    "Scoop aus der Vorlagen-Galerie oder einer .scoop-Datei anlegen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create a Scoop from a template file (.scoop)"
+            "value" : "Create a Scoop from the template gallery or a .scoop file"
           }
         }
       }
@@ -17873,6 +18927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Scoop"
+          }
+        }
+      }
+    },
+    "Scoop-Vorlagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoop templates"
           }
         }
       }
@@ -18520,6 +19584,16 @@
         }
       }
     },
+    "Sofort wenn fertig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immediately when done"
+          }
+        }
+      }
+    },
     "Sonnenbrille" : {
       "comment" : "Accessoire des Maskottchens",
       "localizations" : {
@@ -18591,12 +19665,32 @@
         }
       }
     },
+    "Speichere …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
+          }
+        }
+      }
+    },
     "Speichern" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save"
+          }
+        }
+      }
+    },
+    "Sprache, in der du diktierst, für die Vorschau beim Sprechen und den fertigen Text. Schneller geht es per langem Druck auf das Mikrofon im Eingabefeld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The language you dictate in, used for the live preview while you speak and for the final text. For a quicker switch, press and hold the microphone in the message field."
           }
         }
       }
@@ -18617,6 +19711,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start Voice Mode"
+          }
+        }
+      }
+    },
+    "Sprachnotiz aufnehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record voice note"
+          }
+        }
+      }
+    },
+    "Sprachnotiz oder Gedanken direkt in Aufgaben, Entwürfe und Erinnerungen verwandeln" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn voice notes or thoughts directly into tasks, drafts, and reminders"
           }
         }
       }
@@ -18706,6 +19820,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Address individual Scoops with @Name or everyone with @all. Without a mention, the best fit replies."
+          }
+        }
+      }
+    },
+    "Sprich frei darauf los oder füge Notizen ein. Deine Scoops machen daraus Aufgaben, Entwürfe, Erinnerungen und Gedächtnis-Einträge." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speak freely or paste notes. Your Scoops turn them into tasks, drafts, reminders, and memory entries."
           }
         }
       }
@@ -18818,6 +19942,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Default scope: %@"
+          }
+        }
+      }
+    },
+    "Standard-Scoop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Scoop"
           }
         }
       }
@@ -18969,6 +20103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Status unavailable: %@"
+          }
+        }
+      }
+    },
+    "Stelle wieder her …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring…"
           }
         }
       }
@@ -19247,6 +20391,16 @@
         }
       }
     },
+    "Suche testen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test search"
+          }
+        }
+      }
+    },
     "Suchen" : {
       "localizations" : {
         "en" : {
@@ -19491,6 +20645,26 @@
         }
       }
     },
+    "Termine, Mails und Top-3-Prioritäten jeden Morgen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Events, emails, and top 3 priorities every morning"
+          }
+        }
+      }
+    },
+    "Testen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test"
+          }
+        }
+      }
+    },
     "Text" : {
       "comment" : "Geteilte Sendung nur mit Text",
       "localizations" : {
@@ -19562,6 +20736,16 @@
         }
       }
     },
+    "Tippen zum Starten (Diktat auf dem Gerät)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to start (on-device dictation)"
+          }
+        }
+      }
+    },
     "Tipps" : {
       "localizations" : {
         "en" : {
@@ -19599,6 +20783,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Title (optional)"
+          }
+        }
+      }
+    },
+    "Titel (z. B. Neue Belege)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title (e.g. New receipts)"
+          }
+        }
+      }
+    },
+    "Titel (z. B. Preisliste 2026)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title (e.g. Price list 2026)"
           }
         }
       }
@@ -20492,6 +21696,16 @@
         }
       }
     },
+    "Vorlage aus Dateien oder AirDrop importieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import template from Files or AirDrop"
+          }
+        }
+      }
+    },
     "Vorlage gesichert" : {
       "localizations" : {
         "en" : {
@@ -20840,12 +22054,42 @@
         }
       }
     },
-    "Was weißt du über mich?" : {
+    "Webhook" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What Do You Know About Me?"
+            "value" : "Webhook"
+          }
+        }
+      }
+    },
+    "Webhook eingerichtet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook configured"
+          }
+        }
+      }
+    },
+    "Webhook-URL kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy webhook URL"
+          }
+        }
+      }
+    },
+    "Webhook-URL kopiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook URL copied"
           }
         }
       }
@@ -20856,6 +22100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Website"
+          }
+        }
+      }
+    },
+    "Webseite hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add web page"
           }
         }
       }
@@ -20908,6 +22162,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue"
+          }
+        }
+      }
+    },
+    "Weiter an Scoop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hand off to Scoop"
           }
         }
       }
@@ -20969,6 +22233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other Model"
+          }
+        }
+      }
+    },
+    "Weitergegeben an %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handed off to %@"
           }
         }
       }
@@ -21365,12 +22639,42 @@
         }
       }
     },
+    "Wird gestoppt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopping"
+          }
+        }
+      }
+    },
+    "Wird gestoppt …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopping…"
+          }
+        }
+      }
+    },
     "Wird in %@ angelegt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Will be created in %@."
+          }
+        }
+      }
+    },
+    "Wissen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knowledge"
           }
         }
       }
@@ -21472,6 +22776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What should I remind you of, and when?"
+          }
+        }
+      }
+    },
+    "Wähle aus, was angelegt werden soll. Alles bleibt prüfbar – nichts wird ungefragt nach außen gesendet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose what should be created. Everything stays reviewable – nothing is sent externally without asking."
           }
         }
       }
@@ -21633,6 +22947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schedule"
+          }
+        }
+      }
+    },
+    "Zerlege …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breaking down…"
           }
         }
       }
@@ -22099,6 +23423,16 @@
         }
       }
     },
+    "Zurückgesetzt am %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rolled back on %@."
+          }
+        }
+      }
+    },
     "Zurückgesetzt – App öffnen" : {
       "localizations" : {
         "en" : {
@@ -22253,6 +23587,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "no days"
+          }
+        }
+      }
+    },
+    "arbeiten" : {
+      "comment" : "Zähler Heute, nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "working"
           }
         }
       }
@@ -22499,6 +23844,17 @@
         }
       }
     },
+    "geplant" : {
+      "comment" : "Zähler Heute (kurz), nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "planned"
+          }
+        }
+      }
+    },
     "geteilt" : {
       "localizations" : {
         "en" : {
@@ -22536,6 +23892,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "today %@"
+          }
+        }
+      }
+    },
+    "heute geplant" : {
+      "comment" : "Zähler Heute, nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "planned today"
           }
         }
       }
@@ -22702,6 +24069,16 @@
         }
       }
     },
+    "nach deiner Abnahme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "after your acceptance"
+          }
+        }
+      }
+    },
     "neu" : {
       "comment" : "Login noch nie genutzt",
       "localizations" : {
@@ -22808,6 +24185,17 @@
         }
       }
     },
+    "prüfen" : {
+      "comment" : "Zähler Heute (kurz), nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to review"
+          }
+        }
+      }
+    },
     "seit %@" : {
       "localizations" : {
         "en" : {
@@ -22865,6 +24253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write"
+          }
+        }
+      }
+    },
+    "sofort nach Abschluss" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "immediately upon completion"
           }
         }
       }
@@ -22974,6 +24372,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "by you"
+          }
+        }
+      }
+    },
+    "warten" : {
+      "comment" : "Zähler Heute (kurz), nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting"
+          }
+        }
+      }
+    },
+    "warten auf dich" : {
+      "comment" : "Zähler Heute, nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting for you"
           }
         }
       }
@@ -23101,6 +24521,17 @@
         }
       }
     },
+    "zum Prüfen" : {
+      "comment" : "Zähler Heute, nach der Zahl",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to review"
+          }
+        }
+      }
+    },
     "·" : {
       "shouldTranslate" : false
     },
@@ -23170,6 +24601,16 @@
         }
       }
     },
+    "Änderungen rückgängig machen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo changes"
+          }
+        }
+      }
+    },
     "Öffne AIS Scoops auf deinem iPhone. Die Uhr übernimmt die Verbindung automatisch." : {
       "localizations" : {
         "en" : {
@@ -23230,12 +24671,12 @@
         }
       }
     },
-    "Öffne in der App Einstellungen → „Nutzung und Verbrauch“, dann erscheinen hier die Limits deiner KI-Abos." : {
+    "Öffne in der App Einstellungen → „Abos & Nutzung“, dann erscheinen hier die Limits deiner KI-Abos." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Settings → “Usage and Costs” in the app to see your AI subscription limits here."
+            "value" : "Open Settings → “Subs & Usage” in the app to see your AI subscription limits here."
           }
         }
       }
@@ -23276,6 +24717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens AIS Scoops in voice mode. If none is selected, you talk to your Main Scoop."
+          }
+        }
+      }
+    },
+    "Öffnet Kosten heute, diesen Monat und pro Scoop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens costs for today, this month, and per scoop"
           }
         }
       }
@@ -23330,16 +24781,6 @@
         }
       }
     },
-    "Öffnet die Dateiauswahl für eine Scoop-Vorlage" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the file picker for a Scoop template"
-          }
-        }
-      }
-    },
     "Öffnet die Einstellungen der Ruhezeit" : {
       "localizations" : {
         "en" : {
@@ -23356,6 +24797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the skill"
+          }
+        }
+      }
+    },
+    "Öffnet die Vorlagen-Galerie oder Dateiauswahl für eine Scoop-Vorlage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the template gallery or file picker for a Scoop template"
           }
         }
       }
@@ -23467,6 +24918,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "With You Everywhere"
+          }
+        }
+      }
+    },
+    "Übergabe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handoff"
           }
         }
       }
@@ -23743,6 +25204,16 @@
         }
       }
     },
+    "„%@“ zur Wissensbasis hinzugefügt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added “%@” to knowledge base"
+          }
+        }
+      }
+    },
     "„Diesen Mac direkt steuern“ für einen reinen Scoop-Rechner, „Abgeschirmte VM“, wenn du selbst daran arbeitest. Danach Bildschirmaufnahme und Bedienungshilfen erlauben." : {
       "localizations" : {
         "en" : {
@@ -23782,99 +25253,212 @@
     "🎉" : {
       "shouldTranslate" : false
     },
-    "warten auf dich" : {
-      "comment" : "Zähler Heute, nach der Zahl",
+    "KI-Abo für Gäste" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "waiting for you"
+            "value" : "AI Subscription for Guests"
           }
         }
       }
     },
-    "warten" : {
-      "comment" : "Zähler Heute (kurz), nach der Zahl",
+    "Gäste über mein Abo" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "waiting"
+            "value" : "Guests Use My Subscription"
           }
         }
       }
     },
-    "zum Prüfen" : {
-      "comment" : "Zähler Heute, nach der Zahl",
+    "Gäste laufen dann über dein Claude- bzw. ChatGPT-Abo statt über den API-Schlüssel und kosten dich nichts extra; das Tageslimit gilt nur noch für API-Kosten (z. B. wenn das Abo-Limit erreicht ist). Achtung: Die Abo-Bedingungen von Anthropic und OpenAI erlauben nur die eigene Nutzung. Wenn andere über dein Abo laufen, riskierst du eine Sperre deines Kontos. Wirkt nur, wenn unter Einstellungen → KI-Abos ein Abo aktiv ist." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "to review"
+            "value" : "Guests then run on your Claude or ChatGPT subscription instead of the API key and cost you nothing extra; the daily limit only applies to API costs (for example when the subscription limit is reached). Note: Anthropic’s and OpenAI’s subscription terms only allow personal use. If others run on your subscription, you risk having your account suspended. Only takes effect when a subscription is active under Settings → AI Subscriptions."
           }
         }
       }
     },
-    "prüfen" : {
-      "comment" : "Zähler Heute (kurz), nach der Zahl",
+    "Wartet auf Verbindung · Jetzt senden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "to review"
+            "value" : "Waiting for connection · Send now"
           }
         }
       }
     },
-    "arbeiten" : {
-      "comment" : "Zähler Heute, nach der Zahl",
+    "Entfernt die nicht gesendete Nachricht" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "working"
+            "value" : "Removes the unsent message"
           }
         }
       }
     },
-    "heute geplant" : {
-      "comment" : "Zähler Heute, nach der Zahl",
+    "Der Server kennt die Wissensbasis noch nicht. Sie kommt mit dem Update auf Server 1.5." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "planned today"
+            "value" : "This server doesn’t support the knowledge base yet. It arrives with the update to server 1.5."
           }
         }
       }
     },
-    "geplant" : {
-      "comment" : "Zähler Heute (kurz), nach der Zahl",
+    "Wissen nicht verfügbar" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "planned"
+            "value" : "Knowledge Not Available"
           }
         }
       }
     },
-    "Heute, alles ruhig" : {
+    "Erneut laden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today, all quiet"
+            "value" : "Reload"
           }
         }
       }
     },
-    "%lld %@" : {
+    "Danach weitergeben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld %2$@"
+            "value" : "Hand Off Afterwards"
+          }
+        }
+      }
+    },
+    "Ohne Aufgabenmodus und daher nicht wählbar: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available because task mode is off: %@."
+          }
+        }
+      }
+    },
+    "Chat-Modus für Gäste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat Mode for Guests"
+          }
+        }
+      }
+    },
+    "Routine aktiv · läuft jetzt echt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routine active · running for real now"
+          }
+        }
+      }
+    },
+    "Aktion anlegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create action"
+          }
+        }
+      }
+    },
+    "„%@“ anlegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create “%@”"
+          }
+        }
+      }
+    },
+    "Nicht ausgewählt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not selected"
+          }
+        }
+      }
+    },
+    "Keiner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "Braindump …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braindump…"
+          }
+        }
+      }
+    },
+    "Beispiel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example"
+          }
+        }
+      }
+    },
+    "Befehl kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Command"
+          }
+        }
+      }
+    },
+    "Nicht angelegt: %@. Erneut versuchen legt nur diese an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not created: %@. Trying again only creates these."
+          }
+        }
+      }
+    },
+    "Auslöser starten %@ automatisch – per Webhook oder wenn neue Dateien in einem Ordner landen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Triggers start %@ automatically – via webhook or when new files arrive in a folder."
           }
         }
       }

@@ -39,8 +39,23 @@ final class APIClient: BotService {
 
     private func url(_ path: String, query: [URLQueryItem] = []) -> URL {
         var comps = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { comps.queryItems = query }
+        if !query.isEmpty { comps.percentEncodedQueryItems = Self.strictlyEncoded(query) }
         return comps.url!
+    }
+
+    /// Zeichen, die in einem Query-Wert wörtlich stehen dürfen. `URLQueryItem` kodiert `+`, `&` und `=` nicht
+    /// zuverlässig; der Server liest `+` sonst als Leerzeichen und `&`/`=` als neuen Parameter.
+    nonisolated static let queryValueAllowed: CharacterSet = {
+        var set = CharacterSet.urlQueryAllowed
+        set.remove(charactersIn: "+&=?#")
+        return set
+    }()
+
+    nonisolated static func strictlyEncoded(_ items: [URLQueryItem]) -> [URLQueryItem] {
+        items.map { item in
+            URLQueryItem(name: item.name.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? item.name,
+                         value: item.value.map { $0.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? $0 })
+        }
     }
 
     /// Jeder Verbindungsaufbau holt den aktuellen Wert (ein erneuertes JWT gilt ab dem nächsten Aufbau).
@@ -110,9 +125,47 @@ final class APIClient: BotService {
         try await request(method, path, body: body, as: type)
     }
 
+    /// Wie `call`, mit Query-Parametern (sicher kodiert, auch `+`, `&` und `=`).
+    func call<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem], as type: T.Type) async throws -> T {
+        try await request(method, path, query: query, as: type)
+    }
+
     /// Wie `call`, aber mit fertigen Rohdaten als Body (z. B. eine Vorlagen-Datei, unverändert an den Server).
     func call<T: Decodable>(_ method: String, _ path: String, rawBody: Data, as type: T.Type) async throws -> T {
         try decoder.decode(T.self, from: try await rawJSON(method, path, body: rawBody))
+    }
+
+    /// Rohes GET (z. B. Vorlagen-Galerie mit eingebetteten `.scoop`-Objekten).
+    func rawGET(_ path: String) async throws -> Data {
+        let target = url(path)
+        let (data, status) = try await send { _ in
+            var req = URLRequest(url: target)
+            req.httpMethod = "GET"
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            return req
+        }
+        guard (200..<300).contains(status) else {
+            throw APIError(status: status, body: data, decoder: decoder)
+        }
+        return data
+    }
+
+    /// Rohdaten mit beliebigem Content-Type hochladen (z. B. Wissensbasis-Dateien).
+    func uploadRaw<T: Decodable>(path: String, query: [URLQueryItem] = [], data payload: Data, contentType: String,
+                                 as type: T.Type) async throws -> T {
+        let target = url(path, query: query)
+        let (data, status) = try await send { _ in
+            var req = URLRequest(url: target)
+            req.httpMethod = "POST"
+            req.httpBody = payload
+            req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            return req
+        }
+        guard (200..<300).contains(status) else {
+            throw APIError(status: status, body: data, decoder: decoder)
+        }
+        return try decoder.decode(T.self, from: data)
     }
 
     /// Gast-Verbindung (geteilter Scoop): Rechner, Diktat und Stimmprobe gelten für diesen Scoop (`?bot=`).
@@ -822,6 +875,26 @@ extension APIClient: TaskBoardService {
 
     func clearTaskArchive(botID: String?) async throws -> Int {
         try await request("POST", "/api/tasks/archive/clear", body: ArchiveClear(bot: botID), as: ArchiveClear.self).deleted ?? 0
+    }
+
+    /// Aufgabenmodus des Servers (`task_mode`): `nil` = alle Scoops, sonst nur diese IDs (leer = aus).
+    func taskModeScoops() async throws -> Set<String>? {
+        struct Mode: Decodable {
+            var taskMode: Value?
+            enum Value: Decodable {
+                case all, off, list([String])
+                init(from decoder: Decoder) throws {
+                    let c = try decoder.singleValueContainer()
+                    if let list = try? c.decode([String].self) { self = .list(list); return }
+                    self = (try? c.decode(String.self)) == "off" ? .off : .all
+                }
+            }
+        }
+        switch try await request("GET", "/api/tasks/settings", as: Mode.self).taskMode ?? .all {
+        case .all: return nil
+        case .off: return []
+        case .list(let ids): return Set(ids)
+        }
     }
 
     func taskArchiveDays() async throws -> Int {

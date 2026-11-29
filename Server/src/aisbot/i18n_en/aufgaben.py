@@ -107,6 +107,7 @@ TEXTS: dict = {
     "Anweisungen/Charakter ergänzen": "Add to instructions/personality",
     "Anweisungen/Charakter ersetzen": "Replace instructions/personality",
     "Modell der Routine „{title}“": "Model for the routine “{title}”",
+    "Auftrag der Routine „{title}“": "Instructions for the routine “{title}”",
     "wie Scoop": "same as Scoop",
     "{change} bei {name}": "{change} for {name}",
     "{change} bei {name}: {model}": "{change} for {name}: {model}",

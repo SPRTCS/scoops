@@ -7,17 +7,21 @@ nonisolated struct WidgetSnapshot: Codable, Hashable, Sendable {
     var userName: String
     var bots: [WidgetBot]
 
-    static let empty = WidgetSnapshot(generatedAt: .distantPast, userName: "Arman", bots: [])
+    static let empty = WidgetSnapshot(generatedAt: .distantPast, userName: "", bots: [])
 
-    /// Standardreihenfolge: angepinnt zuerst, dann zuletzt aktiv.
+    /// Eigene Scoops (ohne die mit mir geteilten).
+    var ownBots: [WidgetBot] { bots.filter { !$0.isShared } }
+
+    /// Standardreihenfolge der eigenen Scoops (Widgets ohne Auswahl): angepinnt zuerst, dann zuletzt aktiv.
+    /// Geteilte Scoops erscheinen nur, wenn man sie im Widget ausdrücklich auswählt.
     var orderedBots: [WidgetBot] {
-        bots.sorted { a, b in
+        ownBots.sorted { a, b in
             if a.pinned != b.pinned { return a.pinned }
             return (a.lastMessageAt ?? .distantPast) > (b.lastMessageAt ?? .distantPast)
         }
     }
 
-    var busyCount: Int { bots.filter(\.busy).count }
+    var busyCount: Int { ownBots.filter(\.busy).count }
 
     func bot(_ id: String) -> WidgetBot? { bots.first { $0.id == id } }
 }
@@ -37,6 +41,10 @@ nonisolated struct WidgetBot: Codable, Hashable, Identifiable, Sendable {
     var unread: Int
     var lastMessagePreview: String?
     var lastMessageAt: Date?
+    /// Mit mir geteilter Scoop (anderer Server). Optional, damit ältere Schnappschüsse lesbar bleiben.
+    var shared: Bool? = nil
+
+    var isShared: Bool { shared == true }
 
     var title: String {
         if let label, !label.isEmpty { return "\(name) · \(label)" }
@@ -49,11 +57,7 @@ nonisolated struct WidgetBot: Codable, Hashable, Identifiable, Sendable {
 nonisolated enum SharedContainer {
     /// iOS: `group.com.ais.aisbot`. macOS: Team-präfixierte Gruppe, die ohne Provisioning-Profil
     /// funktioniert (für `group.`-Gruppen verlangt macOS ein Profil mit registriertem Gerät).
-    #if os(macOS)
-    static let appGroup = "MYXQKK3T2Z.com.ais.aisbot"
-    #else
-    static let appGroup = "group.com.ais.aisbot"
-    #endif
+    static let appGroup = AppGroup.identifier  // iOS group.…, macOS Team-präfixiert (AppGroup)
     private static let fileName = "widget-snapshot.json"
 
     static var snapshotURL: URL? {

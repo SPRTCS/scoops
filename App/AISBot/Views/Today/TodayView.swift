@@ -23,6 +23,9 @@ struct TodayView: View {
     @State private var rejectNote = ""
     /// Zähler im Kopf angetippt: zu diesem Abschnitt scrollen
     @State private var jumpTo: TodayCounter?
+    /// „Heute geplant“ und „Seit gestern erledigt“ nach Zeit (eine Liste) oder nach Scoop (je Scoop eine Gruppe);
+    /// bleibt gespeichert
+    @AppStorage("todayPlannedSort") private var plannedSort: TodayPlannedSort = .time
 
     private var today: TodayStore { store.today }
 
@@ -42,6 +45,15 @@ struct TodayView: View {
         (today.plannedRoutines.map(TodayPlannedItem.routine) + today.plannedTasks.map(TodayPlannedItem.task))
             .sorted { $0.date < $1.date }
     }
+
+    /// „Nach Scoop“: je Scoop eine Gruppe (alphabetisch), darin in der Reihenfolge der Liste (nach Zeit)
+    private func byScoop<T>(_ items: [T], botId: (T) -> String) -> [(botId: String, items: [T])] {
+        Dictionary(grouping: items, by: botId)
+            .map { (botId: $0.key, items: $0.value) }
+            .sorted { scoopName($0.botId).localizedStandardCompare(scoopName($1.botId)) == .orderedAscending }
+    }
+
+    private func scoopName(_ botId: String) -> String { store.bot(botId)?.name ?? "Scoop" }
 
     private var done: [TodayDoneItem] {
         (today.doneTasks.map(TodayDoneItem.task) + today.routinesDone.map(TodayDoneItem.routine))
@@ -131,10 +143,38 @@ struct TodayView: View {
             }
         }
         #if os(iOS)
+        // iPhone und iPad oben rechts in der Leiste, iPhone Duo in der senkrechten Leiste unter „Zurück“. Mac: im Kopf
+        // neben „Aktualisieren“ (`header`).
+        .toolbar {
+            if showsSort {
+                ToolbarItem(placement: .topBarTrailing) {
+                    sortMenu { Label("Sortieren", systemImage: "arrow.up.arrow.down") }
+                }
+            }
+        }
         .navigationTitle(inStack ? "Heute" : "")
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .scrollEdgeEffectStyle(.soft, for: .top)
         #endif
+    }
+
+    // MARK: Sortieren
+
+    /// Immer, sobald die Seite geladen ist (gilt für „Heute geplant“ und „Seit gestern erledigt“)
+    private var showsSort: Bool { today.loaded }
+
+    private func sortMenu<L: View>(@ViewBuilder label: () -> L) -> some View {
+        Menu {
+            Picker("Heute sortieren", selection: $plannedSort.animation(.snappy(duration: 0.3))) {
+                Label("Nach Zeit", systemImage: "clock").tag(TodayPlannedSort.time)
+                Label("Nach Scoop", systemImage: "person.2").tag(TodayPlannedSort.scoop)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            label()
+        }
+        .accessibilityLabel("Heute sortieren")
+        .accessibilityValue(plannedSort == .time ? Text("Nach Zeit") : Text("Nach Scoop"))
     }
 
     // MARK: Kopf
@@ -158,6 +198,14 @@ struct TodayView: View {
                 Spacer(minLength: 8)
                 if today.loading && today.loaded { ProgressView().controlSize(.small) }
                 #if os(macOS)
+                if showsSort {
+                    sortMenu { CircleIconLabel(systemName: "arrow.up.arrow.down", size: 30) }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help(String(localized: "Heute sortieren"))
+                }
                 CircleIconButton(systemName: "arrow.clockwise", help: "Aktualisieren (⌘R)", size: 30) {
                     Task { await today.load() }
                 }
@@ -308,17 +356,47 @@ struct TodayView: View {
     private var plannedSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             TodaySectionHeader(title: String(localized: "Heute geplant"), icon: "calendar", tint: ComposerMode.routine.color, count: planned.count)
-            TodayListCard {
-                ForEach(planned) { item in
-                    TodayPlannedRow(item: item) {
-                        switch item {
-                        case .routine(let r): store.openChatFromToday(r.botId)
-                        case .task(let t): detail = IdentifiedString(id: t.id)
+            if plannedSort == .scoop {
+                ForEach(byScoop(planned, botId: \.botId), id: \.botId) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        scoopHeader(group.botId)
+                        TodayListCard {
+                            ForEach(group.items) { item in plannedRow(item, showsScoop: false) }
                         }
                     }
                 }
+            } else {
+                TodayListCard {
+                    ForEach(planned) { item in plannedRow(item, showsScoop: true) }
+                }
             }
         }
+    }
+
+    private func plannedRow(_ item: TodayPlannedItem, showsScoop: Bool) -> some View {
+        TodayPlannedRow(item: item, showsScoop: showsScoop) {
+            switch item {
+            case .routine(let r): store.openChatFromToday(r.botId)
+            case .task(let t): detail = IdentifiedString(id: t.id)
+            }
+        }
+    }
+
+    /// Kopf einer Scoop-Gruppe („Nach Scoop“): Maskottchen und Name, antippen öffnet den Chat
+    private func scoopHeader(_ botId: String) -> some View {
+        let bot = store.bot(botId)
+        return Button { store.openChatFromToday(botId) } label: {
+            HStack(spacing: 8) {
+                MascotView(mascot: bot?.mascot ?? .brand, size: 22, seed: botId, animated: false)
+                    .accessibilityHidden(true)
+                Text(scoopName(botId))
+                    .appFont(15, weight: .semibold)
+                    .foregroundStyle(theme.textPrimary)
+            }
+            .padding(.leading, 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: 5. Seit gestern erledigt
@@ -333,16 +411,29 @@ struct TodayView: View {
                 }
             }
             if !done.isEmpty {
-                TodayListCard {
-                    ForEach(done) { item in
-                        TodayDoneRow(item: item, isNew: today.isNew(item.date)) {
-                            switch item {
-                            case .task(let t): detail = IdentifiedString(id: t.id)
-                            case .routine(let r): store.openChatFromToday(r.botId)
+                if plannedSort == .scoop {
+                    ForEach(byScoop(done, botId: \.botId), id: \.botId) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            scoopHeader(group.botId)
+                            TodayListCard {
+                                ForEach(group.items) { item in doneRow(item, showsScoop: false) }
                             }
                         }
                     }
+                } else {
+                    TodayListCard {
+                        ForEach(done) { item in doneRow(item, showsScoop: true) }
+                    }
                 }
+            }
+        }
+    }
+
+    private func doneRow(_ item: TodayDoneItem, showsScoop: Bool) -> some View {
+        TodayDoneRow(item: item, isNew: today.isNew(item.date), showsScoop: showsScoop) {
+            switch item {
+            case .task(let t): detail = IdentifiedString(id: t.id)
+            case .routine(let r): store.openChatFromToday(r.botId)
             }
         }
     }
@@ -382,6 +473,14 @@ enum TodayPlannedItem: Identifiable {
     var date: Date {
         switch self { case .routine(let r): r.at; case .task(let t): t.scheduledAt ?? .distantFuture }
     }
+    var botId: String {
+        switch self { case .routine(let r): r.botId; case .task(let t): t.botId }
+    }
+}
+
+/// Sortierung von „Heute geplant“ und „Seit gestern erledigt“ (Knopf „Sortieren“ in der Leiste)
+enum TodayPlannedSort: String {
+    case time, scoop
 }
 
 /// „Seit gestern erledigt“: abgenommene Aufgabe oder gelaufene Routine
@@ -394,5 +493,8 @@ enum TodayDoneItem: Identifiable {
     }
     var date: Date {
         switch self { case .task(let t): t.finishedAt ?? .distantPast; case .routine(let r): r.at }
+    }
+    var botId: String {
+        switch self { case .task(let t): t.botId; case .routine(let r): r.botId }
     }
 }

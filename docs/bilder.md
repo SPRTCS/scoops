@@ -97,6 +97,18 @@ Format, Dauer – und **das Bild selbst** (bis 1024 px, JPEG bzw. PNG bei Transp
 | Eingabebilder | höchstens 4, je höchstens 25 MB; über 2048 px oder über 8 MB werden sie vorher verkleinert; PNG, JPEG, WebP, GIF, HEIC (über `sips`) |
 | Aufräumen | Temp-Ordner, Datei und Thread-Ordner in `generated_images` und der Codex-Prozess nach jedem Lauf (auch bei Fehlern) |
 
+## Fotos im Chat ans Modell (28.11.2026)
+
+Bilder, die jemand im Chat schickt, gehen bei jedem Lauf direkt als Bild an das Modell (die letzten sechs Nachrichten;
+ältere nur als „[Anhang: Name (ID)]“). Das gilt für alle Wege: API, Claude-Abo (Claude Code) und ChatGPT-Abo (Codex).
+
+- `bilder.chat_image`: Bilder bis 3,5 MB und 2000 px gehen unverändert mit. Größere (Kamerafotos mit 12–48 MP) und
+  HEIC werden zu JPEG mit höchstens 2000 px langer Seite; die Ausrichtung kommt aus EXIF. Die Fassung liegt als
+  `<Datei>.modell.jpg` neben dem Original (das Original bleibt unverändert) und verschwindet mit der Datei.
+- Vorher: über 5 MB nur der Dateiname. Ein 24-MP-Foto eines Kassenbons (5,9 MB) sah der Scoop deshalb nicht und
+  versuchte, die Datei über den Rechner zu öffnen.
+- Unlesbare Bilder: nur der Dateiname. Test: `tests/test_bilder.py` (Abschnitt „Chat-Fotos ans Modell“).
+
 ## Gäste, Editionen, Nutzung
 
 - **Gäste geteilter Scoops:** Gast-Läufe gehen nie über das Abo des Admins (docs/abos.md). Darum keine Bildwerkzeuge in

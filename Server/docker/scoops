@@ -1,0 +1,3 @@
+#!/bin/sh
+# `scoops …` im Container: Kommandozeile des Servers, z. B. `scoops abo-login claude`, `scoops cloud-link` (docs/docker.md)
+exec /app/.venv/bin/python -m aisbot "$@"

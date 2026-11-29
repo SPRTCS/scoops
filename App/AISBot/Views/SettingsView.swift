@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Einstellungen: Konto, Verbindung, Erscheinungsbild, Kosten, Über.
+/// Einstellungen: Konto, Verbindung, Erscheinungsbild, Abos & Nutzung, Kosten & Nutzung, Über.
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.theme) private var theme
@@ -12,10 +12,12 @@ struct SettingsView: View {
     @State private var checkOK = false
     @State private var showVault = false
     @State private var showServers = false
+    @State private var showCosts = false
+    @AppStorage(DictationLanguage.key) private var dictationLanguage = DictationLanguage.automatic
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showInitiative = ProcessInfo.processInfo.arguments.contains("-settingsinitiative")
-    /// Seite „Nutzung und Verbrauch“ (Server 1.31); `-usage` öffnet sie direkt (Screenshots)
+    /// Seite „Abos & Nutzung“ (Server 1.31); `-usage` öffnet sie direkt (Screenshots)
     @State private var showUsage = ProcessInfo.processInfo.arguments.contains("-usage")
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
@@ -35,14 +37,16 @@ struct SettingsView: View {
                         appearance
                         appIconSection
                         ChatSettingsSection()
+                        dictationSection
                         NotificationSettingsSection()
                         initiativeSection
                         ComputersSection().id("nodes")
                         WorkspaceSettingsSection()
                         AboSettingsSection()
+                        usageSection
                         vaultSection
                         connection
-                        costs
+                        costsSection
                         onboardingSection
                         about
                     }
@@ -71,6 +75,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showInitiative) {
             InitiativeSheet().environment(\.theme, theme).environment(store).preferredColorScheme(theme.preferredScheme)
+        }
+        .sheet(isPresented: $showCosts) {
+            CostsUsageView().environment(\.theme, theme).environment(store).preferredColorScheme(theme.preferredScheme)
         }
         .sheet(isPresented: $showVault) {
             VaultView().environment(\.theme, theme).environment(store).preferredColorScheme(theme.preferredScheme)
@@ -344,44 +351,56 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Kosten
+    // MARK: Diktat
 
-    @ViewBuilder
-    private var costs: some View {
-        if let u = store.usage {
-            GroupedSection("Kosten", footer: u.byModel.isEmpty ? nil : "Aufteilung pro Modell für diesen Monat.") {
-                costRow(String(localized: "Heute"), u.todayUsd, bold: true)
-                costRow(String(localized: "Dieser Monat"), u.monthUsd, bold: true)
-                ForEach(u.byModel.sorted { $0.value > $1.value }, id: \.key) { key, value in
-                    costRow(BotModel.displayName(for: key), value, bold: false)
+    private var dictationSection: some View {
+        GroupedSection("Diktat", footer: "Sprache, in der du diktierst, für die Vorschau beim Sprechen und den fertigen Text. Schneller geht es per langem Druck auf das Mikrofon im Eingabefeld.") {
+            Menu {
+                Picker("Diktiersprache", selection: $dictationLanguage) {
+                    ForEach(DictationLanguage.allCases) { Text($0.title).tag($0) }
                 }
-                usageButton
-            }
-            if let abo = u.abo, abo.monthRuns > 0 {
-                // Server 1.30: Läufe über KI-Abos (Claude Code/Codex mit Abo) ohne Betrag
-                GroupedSection("Über Abos", footer: "Diese Läufe gingen über dein Claude- bzw. ChatGPT-Abo und kosten nichts extra; sie zählen auf die Limits des Abos.") {
-                    runsRow(String(localized: "Heute"), abo.todayRuns, bold: true)
-                    runsRow(String(localized: "Dieser Monat"), abo.monthRuns, bold: true)
-                    ForEach(abo.byModel.sorted { $0.value.runs > $1.value.runs }, id: \.key) { key, value in
-                        runsRow(BotModel.displayName(for: key), value.runs, bold: false)
-                    }
+            } label: {
+                GroupedLabelRow(icon: "mic", iconColor: theme.accent, title: String(localized: "Diktiersprache"),
+                                subtitle: dictationLanguage.title) {
+                    Image(systemName: "chevron.up.chevron.down").appFont(11, weight: .semibold)
+                        .foregroundStyle(theme.textTertiary)
                 }
             }
-            if !u.byBot.isEmpty {
-                // Server 1.14: Kosten pro Scoop (geteilte Scoops mit Personen-Symbol; Details im Profil des Scoops)
-                GroupedSection("Pro Scoop", footer: "Dieser Monat, teuerste zuerst. Geteilte Scoops zeigen im Profil die Kosten pro Person.",
-                               dividerInset: 56) {
-                    ForEach(u.byBot.sorted { $0.value.monthUsd > $1.value.monthUsd }, id: \.key) { id, cost in
-                        botCostRow(id, cost)
-                    }
-                }
-            }
-        } else {
-            GroupedSection("Kosten") {
-                GroupedLabelRow(title: store.phase == .online ? "Lade …" : "Nur mit Verbindung zum Server verfügbar.",
-                                titleColor: theme.textSecondary)
-            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Diktiersprache")
+            .accessibilityValue(dictationLanguage.title)
         }
+    }
+
+    // MARK: Kosten & Nutzung
+
+    /// Eigene Seite mit „Kosten“, „Über Abos“ und „Pro Scoop“; die Zeile zeigt den Monatsbetrag.
+    private var costsSection: some View {
+        let subtitle: String = if let u = store.usage {
+            String(localized: "Dieser Monat \(Formatting.usd(u.monthUsd))")
+        } else if store.phase == .online {
+            String(localized: "Lade …")
+        } else {
+            String(localized: "Nur mit Verbindung zum Server verfügbar.")
+        }
+        return GroupedSection {
+            Button { showCosts = true } label: {
+                GroupedLabelRow(icon: "dollarsign.circle", iconColor: theme.accent,
+                                title: String(localized: "Kosten & Nutzung"), subtitle: subtitle) {
+                    DisclosureChevron()
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Öffnet Kosten heute, diesen Monat und pro Scoop")
+        }
+    }
+
+    // MARK: Abos & Nutzung
+
+    /// Direkt unter „KI-Abos“: Seite mit Kosten, Tokens und Abo-Limits aller Apps.
+    private var usageSection: some View {
+        GroupedSection { usageButton }
     }
 
     /// Server 1.31: eigene Seite mit Kosten, Tokens und Abo-Limits aller Apps (docs/nutzung.md)
@@ -395,7 +414,7 @@ struct SettingsView: View {
             #endif
         } label: {
             GroupedLabelRow(icon: "chart.bar.xaxis", iconColor: supported ? theme.accent : theme.textTertiary,
-                            title: String(localized: "Nutzung und Verbrauch"),
+                            title: String(localized: "Abos & Nutzung"),
                             subtitle: supported ? String(localized: "Kosten, Tokens und Abo-Limits aller Apps")
                                                 : String(localized: "Server aktualisieren (ab Version 1.31)"),
                             titleColor: supported ? nil : theme.textSecondary) {
@@ -405,55 +424,6 @@ struct SettingsView: View {
         .buttonStyle(.plain)
         .disabled(!supported)
         .accessibilityHint(supported ? "Öffnet die Übersicht über Kosten, Tokens und Limits" : "Braucht Server 1.31")
-    }
-
-    private func runsRow(_ title: String, _ runs: Int, bold: Bool) -> some View {
-        HStack {
-            Text(title).appFont(15).foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
-            Spacer()
-            Text("\(runs) Läufe")
-                .appFont(15, weight: bold ? .semibold : .regular)
-                .monospacedDigit()
-                .foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
-        }
-        .groupedRow()
-    }
-
-    private func botCostRow(_ id: String, _ cost: Usage.BotCost) -> some View {
-        let bot = store.ownBot(id)
-        return HStack(spacing: 12) {
-            if let bot {
-                MascotView(mascot: bot.mascot, size: 28, seed: bot.id, animated: false)
-            } else {
-                Image(systemName: "questionmark.circle").foregroundStyle(theme.textTertiary).frame(width: 28)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    Text(bot?.name ?? String(localized: "Gelöschter Scoop")).appFont(15).foregroundStyle(theme.textPrimary)
-                    if bot?.isSharedByMe == true {
-                        Image(systemName: "person.2.fill").appFont(10.5).foregroundStyle(theme.textTertiary)
-                            .accessibilityLabel("geteilt")
-                    }
-                }
-                Text("Heute \(Formatting.usd(cost.todayUsd))").appFont(12).foregroundStyle(theme.textSecondary)
-            }
-            Spacer()
-            Text(Formatting.usd(cost.monthUsd)).appFont(15).monospacedDigit().foregroundStyle(theme.textPrimary)
-        }
-        .groupedRow(vertical: 8)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func costRow(_ title: String, _ value: Double, bold: Bool) -> some View {
-        HStack {
-            Text(title).appFont(15).foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
-            Spacer()
-            Text(Formatting.usd(value))
-                .appFont(15, weight: bold ? .semibold : .regular)
-                .monospacedDigit()
-                .foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
-        }
-        .groupedRow()
     }
 
     // MARK: Einführung
@@ -582,5 +552,116 @@ struct ThemePreviewCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(t.background)
             }
+    }
+}
+
+/// Seite „Kosten & Nutzung“: Kosten heute und diesen Monat (pro Modell), Läufe über KI-Abos und Kosten pro Scoop.
+struct CostsUsageView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHeader("Kosten & Nutzung", icon: "dollarsign.circle") { dismiss() }
+            ScrollView {
+                GroupedStack { costs }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .background(theme.groupedBackground)
+        #if os(macOS)
+        .frame(width: 540, height: 620)
+        #endif
+        .task { await store.loadUsage() }
+    }
+
+    @ViewBuilder
+    private var costs: some View {
+        if let u = store.usage {
+            GroupedSection("Kosten", footer: u.byModel.isEmpty ? nil : "Aufteilung pro Modell für diesen Monat.") {
+                costRow(String(localized: "Heute"), u.todayUsd, bold: true)
+                costRow(String(localized: "Dieser Monat"), u.monthUsd, bold: true)
+                ForEach(u.byModel.sorted { $0.value > $1.value }, id: \.key) { key, value in
+                    costRow(BotModel.displayName(for: key), value, bold: false)
+                }
+            }
+            if let abo = u.abo, abo.monthRuns > 0 {
+                // Server 1.30: Läufe über KI-Abos (Claude Code/Codex mit Abo) ohne Betrag
+                GroupedSection("Über Abos", footer: "Diese Läufe gingen über dein Claude- bzw. ChatGPT-Abo und kosten nichts extra; sie zählen auf die Limits des Abos.") {
+                    runsRow(String(localized: "Heute"), abo.todayRuns, bold: true)
+                    runsRow(String(localized: "Dieser Monat"), abo.monthRuns, bold: true)
+                    ForEach(abo.byModel.sorted { $0.value.runs > $1.value.runs }, id: \.key) { key, value in
+                        runsRow(BotModel.displayName(for: key), value.runs, bold: false)
+                    }
+                }
+            }
+            if !u.byBot.isEmpty {
+                // Server 1.14: Kosten pro Scoop (geteilte Scoops mit Personen-Symbol; Details im Profil des Scoops)
+                GroupedSection("Pro Scoop", footer: "Dieser Monat, teuerste zuerst. Geteilte Scoops zeigen im Profil die Kosten pro Person.",
+                               dividerInset: 56) {
+                    ForEach(u.byBot.sorted { $0.value.monthUsd > $1.value.monthUsd }, id: \.key) { id, cost in
+                        botCostRow(id, cost)
+                    }
+                }
+            }
+        } else {
+            GroupedSection("Kosten") {
+                GroupedLabelRow(title: store.phase == .online ? "Lade …" : "Nur mit Verbindung zum Server verfügbar.",
+                                titleColor: theme.textSecondary)
+            }
+        }
+    }
+
+    private func runsRow(_ title: String, _ runs: Int, bold: Bool) -> some View {
+        HStack {
+            Text(title).appFont(15).foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
+            Spacer()
+            Text("\(runs) Läufe")
+                .appFont(15, weight: bold ? .semibold : .regular)
+                .monospacedDigit()
+                .foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
+        }
+        .groupedRow()
+    }
+
+    private func botCostRow(_ id: String, _ cost: Usage.BotCost) -> some View {
+        let bot = store.ownBot(id)
+        return HStack(spacing: 12) {
+            if let bot {
+                MascotView(mascot: bot.mascot, size: 28, seed: bot.id, animated: false)
+            } else {
+                Image(systemName: "questionmark.circle").foregroundStyle(theme.textTertiary).frame(width: 28)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(bot?.name ?? String(localized: "Gelöschter Scoop")).appFont(15).foregroundStyle(theme.textPrimary)
+                    if bot?.isSharedByMe == true {
+                        Image(systemName: "person.2.fill").appFont(10.5).foregroundStyle(theme.textTertiary)
+                            .accessibilityLabel("geteilt")
+                    }
+                }
+                Text("Heute \(Formatting.usd(cost.todayUsd))").appFont(12).foregroundStyle(theme.textSecondary)
+            }
+            Spacer()
+            Text(Formatting.usd(cost.monthUsd)).appFont(15).monospacedDigit().foregroundStyle(theme.textPrimary)
+        }
+        .groupedRow(vertical: 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func costRow(_ title: String, _ value: Double, bold: Bool) -> some View {
+        HStack {
+            Text(title).appFont(15).foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
+            Spacer()
+            Text(Formatting.usd(value))
+                .appFont(15, weight: bold ? .semibold : .regular)
+                .monospacedDigit()
+                .foregroundStyle(bold ? theme.textPrimary : theme.textSecondary)
+        }
+        .groupedRow()
     }
 }

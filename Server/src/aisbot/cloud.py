@@ -41,26 +41,31 @@ JWKS_REFETCH_MIN = 30.0  # bei unbekannter kid höchstens so oft neu laden
 LEEWAY = 60  # Sekunden Toleranz für exp/nbf/iat
 
 
-# -- Schlüsselbund ----------------------------------------------------------------
+# -- Schlüsselbund / Geheimnis-Speicher -------------------------------------------
 def get_secret() -> str | None:
-    r = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"],
-                       capture_output=True, text=True)
-    return (r.stdout.strip() or None) if r.returncode == 0 else None
+    from . import secrets_store
+    return secrets_store.get_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
 
 
 def set_secret(secret: str) -> None:
-    subprocess.run(["security", "add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT,
-                    "-l", "AIS Scoops – Server-Kopplung", "-w", secret], check=True, capture_output=True)
+    from . import secrets_store
+    secrets_store.set_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, secret, label="AIS Scoops – Server-Kopplung")
 
 
 def delete_secret() -> None:
-    subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT],
-                   capture_output=True)
+    from . import secrets_store
+    secrets_store.delete_secret(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
 
 
 def server_name() -> str:
-    r = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True)
-    return (r.stdout.strip() if r.returncode == 0 else "") or socket.gethostname().split(".")[0] or "AIS-Scoops-Server"
+    if sys.platform == "darwin":
+        try:
+            r = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()
+        except OSError:
+            pass
+    return socket.gethostname().split(".")[0] or "AIS-Scoops-Server"
 
 
 # -- JWT ------------------------------------------------------------------------

@@ -77,7 +77,7 @@ enum PreviewData {
             Message(id: "m_3", botId: "b_mila", role: .event, text: demoText("Routine ausgelöst: Morgenbriefing", en: "Routine triggered: Morning Briefing"),
                     createdAt: ago(minutes: 60 * 3), meta: MessageMeta(icon: "sunrise")),
             Message(id: "m_4", botId: "b_mila", role: .bot, text: demoText("""
-            Guten Morgen Arman! Das steht heute an:
+            Guten Morgen \(DemoUser.firstName)! Das steht heute an:
 
             - **09:00** Call mit Jonas (Agenda fehlt noch)
             - **11:30** Kundentermin in Köln-Deutz
@@ -85,7 +85,7 @@ enum PreviewData {
 
             Drei Mails sind wichtig, die Details liegen [in deinem Postfach](https://mail.google.com). Soll ich Jonas schon mal die Agenda schicken?
             """, en: """
-            Good morning, Arman! Here’s what’s on today:
+            Good morning, \(DemoUser.firstName)! Here’s what’s on today:
 
             - **9:00 AM** Call with Jonas (no agenda yet)
             - **11:30 AM** Client meeting in Midtown
@@ -98,8 +98,8 @@ enum PreviewData {
                         $0.reactions = ["b_mila": "👍"]
                         // v1.15: Antwort auf eine bestimmte Nachricht
                         $0.replyTo = ReplyRef(id: "m_4", role: "bot", authorId: "b_mila", authorName: "Mila",
-                                              text: demoText("Guten Morgen Arman! Das steht heute an: 09:00 Call mit Jonas (Agenda fehlt noch) 11:30 Kundentermin in Köln-Deutz …",
-                                                            en: "Good morning, Arman! Here’s what’s on today: 9:00 AM Call with Jonas (no agenda yet) 11:30 AM Client meeting in Midtown…"))
+                                              text: demoText("Guten Morgen \(DemoUser.firstName)! Das steht heute an: 09:00 Call mit Jonas (Agenda fehlt noch) 11:30 Kundentermin in Köln-Deutz …",
+                                                            en: "Good morning, \(DemoUser.firstName)! Here’s what’s on today: 9:00 AM Call with Jonas (no agenda yet) 11:30 AM Client meeting in Midtown…"))
                     }),
             Message(id: "m_6", botId: "b_mila", role: .status, text: "",
                     createdAt: ago(minutes: 60 * 3 - 8.2),
@@ -111,17 +111,17 @@ enum PreviewData {
             Message(id: "m_7", botId: "b_mila", role: .approval, text: demoText("Mail an Jonas senden", en: "Send email to Jonas"),
                     createdAt: ago(minutes: 60 * 3 - 8.5),
                     meta: meta(MessageMeta(state: "pending", approvalId: "a_1", title: demoText("Mail an Jonas senden", en: "Send email to Jonas"),
-                                           details: demoText("Betreff: Agenda für heute, 9 Uhr\n\nHi Jonas,\nfür unseren Call: 1. Stand Kampagne, 2. Budget Q1, 3. nächste Schritte.\n\nBis gleich!\nArman",
-                                                             en: "Subject: Agenda for today, 9 AM\n\nHi Jonas,\nHere’s the agenda for our call: 1. Campaign status, 2. Q1 budget, 3. Next steps.\n\nTalk soon!\nArman"),
+                                           details: demoText("Betreff: Agenda für heute, 9 Uhr\n\nHi Jonas,\nfür unseren Call: 1. Stand Kampagne, 2. Budget Q1, 3. nächste Schritte.\n\nBis gleich!\n\(DemoUser.firstName)",
+                                                             en: "Subject: Agenda for today, 9 AM\n\nHi Jonas,\nHere’s the agenda for our call: 1. Campaign status, 2. Q1 budget, 3. Next steps.\n\nTalk soon!\n\(DemoUser.firstName)"),
                                            kind: "mail")) {
                         $0.canAlways = true
                         $0.alwaysLabel = demoText("Mails an jonas@kunde-demo.example (Konto arbeit)",
                                                   en: "Emails to jonas@client-demo.example (work account)")
-                        $0.mail = MailDraft(account: demoText("arbeit", en: "work"), accountEmail: "arman@ais-demo.example",
+                        $0.mail = MailDraft(account: demoText("arbeit", en: "work"), accountEmail: "alex@ais-demo.example",
                                             to: [demoText("jonas@kunde-demo.example", en: "jonas@client-demo.example")],
                                             subject: demoText("Agenda für heute, 9 Uhr", en: "Agenda for today, 9 AM"),
-                                            body: demoText("Hi Jonas,\n\nfür unseren Call um 9 Uhr schlage ich vor:\n\n1. Stand der Kampagne\n2. Budget Q1\n3. Nächste Schritte und Termine\n\nWenn dir noch etwas fehlt, schreib es gern kurz dazu. Die Unterlagen vom letzten Mal hänge ich nachher noch an.\n\nBis gleich!\nArman",
-                                                           en: "Hi Jonas,\n\nHere’s what I’d suggest for our 9 AM call:\n\n1. Campaign status\n2. Q1 budget\n3. Next steps and dates\n\nIf I missed anything, just add it. I’ll send over the materials from last time later today.\n\nTalk soon!\nArman"))
+                                            body: demoText("Hi Jonas,\n\nfür unseren Call um 9 Uhr schlage ich vor:\n\n1. Stand der Kampagne\n2. Budget Q1\n3. Nächste Schritte und Termine\n\nWenn dir noch etwas fehlt, schreib es gern kurz dazu. Die Unterlagen vom letzten Mal hänge ich nachher noch an.\n\nBis gleich!\n\(DemoUser.firstName)",
+                                                           en: "Hi Jonas,\n\nHere’s what I’d suggest for our 9 AM call:\n\n1. Campaign status\n2. Q1 budget\n3. Next steps and dates\n\nIf I missed anything, just add it. I’ll send over the materials from last time later today.\n\nTalk soon!\n\(DemoUser.firstName)"))
                     }),
             Message(id: "m_7b", botId: "b_mila", role: .event, text: demoText("Fähigkeit gespeichert: Agenda für Calls", en: "Skill saved: Call Agenda"),
                     createdAt: ago(minutes: 60 * 3 - 8.6), meta: MessageMeta(icon: "wand.and.stars")),
@@ -146,8 +146,8 @@ enum PreviewData {
                         $0.scoopUpdate = ScoopUpdate(
                             targetId: "b_theo", targetName: "Theo", targetLabel: demoText("Recherche", en: "Research"), art: "faehigkeit",
                             label: demoText("Neue Fähigkeit „Bahnverbindungen“", en: "New skill “Train Schedules”"),
-                            reason: demoText("Am 12.11. und 14.11. hat Arman zweimal nachgefragt („nein, ab Köln Hbf, nicht Deutz“). Theo hat den Abfahrtsbahnhof nicht geprüft.",
-                                             en: "On 11/12 and 11/14, Arman had to follow up twice (“no, into South Station, not Back Bay”). Theo didn’t check the arrival station."),
+                            reason: demoText("Am 12.11. und 14.11. hat \(DemoUser.firstName) zweimal nachgefragt („nein, ab Köln Hbf, nicht Deutz“). Theo hat den Abfahrtsbahnhof nicht geprüft.",
+                                             en: "On 11/12 and 11/14, \(DemoUser.firstName) had to follow up twice (“no, into South Station, not Back Bay”). Theo didn’t check the arrival station."),
                             after: demoText("1. Abfahrts- und Zielbahnhof genau übernehmen (Köln Hbf ≠ Köln Messe/Deutz).\n2. Verbindungen über die DB-Suche abrufen, höchstens 3 zeigen.\n3. Zu jeder Verbindung Umstiege und Preis nennen.",
                                             en: "1. Use the exact departure and arrival stations (South Station ≠ Back Bay).\n2. Look up trains on Amtrak and show 3 at most.\n3. Include transfers and the fare for each train."))
                     }),
@@ -166,7 +166,9 @@ enum PreviewData {
                                       lines: [demoText("Öffnet den Browser", en: "Opens the browser"),
                                               demoText("Ist im Browser auf booking.com", en: "Browses booking.com"),
                                               demoText("Vergleicht 12 Hotels in Köln-Deutz", en: "Compares 12 hotels near South Station")],
-                                      usesComputer: true, model: "claude-haiku-5-5", startedAt: ago(minutes: 1.9))),
+                                      usesComputer: true, model: "claude-haiku-5-5", startedAt: ago(minutes: 1.9))).withThought(
+                demoText("Zwölf Treffer liegen in Laufweite zum Bahnhof. Ich sortiere nach Preis und prüfe, welche unter 250 € bleiben.",
+                         en: "Twelve results are within walking distance of the station. I’ll sort by price and check which stay under $250.")),
         ],
         "b_theo": [
             Message(id: "t_1", botId: "b_theo", role: .user, text: demoText("Was ist neu in Swift 6.4? Kurz bitte.", en: "What’s new in Swift 6.4? Keep it short."),
@@ -274,8 +276,8 @@ enum PreviewData {
                                               demoText("Ist im Browser auf bahn.example", en: "Browses amtrak.example")],
                                       usesComputer: true, model: "claude-sonnet-5-5", startedAt: ago(minutes: 30))),
             Message(id: "t_8b", botId: "b_theo", role: .bot,
-                    text: demoText("Theo, kannst du für Arman die Bahnverbindungen nach Köln am Donnerstag raussuchen? Ankunft vor 9 Uhr.",
-                                  en: "Theo, can you find Arman a train to Boston on Thursday, arriving before 9 AM?"),
+                    text: demoText("Theo, kannst du für \(DemoUser.firstName) die Bahnverbindungen nach Köln am Donnerstag raussuchen? Ankunft vor 9 Uhr.",
+                                  en: "Theo, can you find \(DemoUser.firstName) a train to Boston on Thursday, arriving before 9 AM?"),
                     createdAt: ago(minutes: 12),
                     meta: meta(MessageMeta(authorId: "b_mila")) { $0.peer = true; $0.silent = true }),
             Message(id: "t_8c", botId: "b_theo", role: .bot,
@@ -310,7 +312,7 @@ enum PreviewData {
                                            kind: "vault")) {
                         $0.vault = VaultForm(title: demoText("Social-Media-Planer", en: "Social Media Planner"),
                                              url: demoText("https://planer.example.com/login", en: "https://planner.example.com/login"),
-                                             domain: demoText("planer.example.com", en: "planner.example.com"), username: "arman@ais-demo.example",
+                                             domain: demoText("planer.example.com", en: "planner.example.com"), username: "alex@ais-demo.example",
                                              status: "saved", vaultId: "v_demo3")
                     }),
             Message(id: "l_v3", botId: "b_lio", role: .event, text: demoText("Login gespeichert: Social-Media-Planer", en: "Login saved: Social Media Planner"),
@@ -366,7 +368,7 @@ enum PreviewData {
                                            kind: "vault")) {
                         $0.vault = VaultForm(title: demoText("Newsletter-Tool", en: "Newsletter Tool"),
                                              url: demoText("https://newsletter.example.com/anmelden", en: "https://newsletter.example.com/login"),
-                                             domain: "newsletter.example.com", username: "arman@ais-demo.example")
+                                             domain: "newsletter.example.com", username: "alex@ais-demo.example")
                     }),
         ],
         "b_nora": [
@@ -395,18 +397,18 @@ enum PreviewData {
                     createdAt: ago(minutes: 25),
                     meta: meta(MessageMeta(state: "approved", approvalId: "a_m1", title: demoText("Mail an Steuerbüro", en: "Email to accountant"),
                                            kind: "mail")) {
-                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "arman.privat@example.com",
+                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "alex.privat@example.com",
                                             to: [demoText("kanzlei@steuer-demo.example", en: "office@cpa-demo.example")],
                                             subject: demoText("Belege Oktober", en: "October receipts"),
-                                            body: demoText("Hallo Frau Brandt,\n\nanbei die Belege für Oktober.\n\nViele Grüße\nArman Samary",
-                                                           en: "Hi Linda,\n\nAttached are my receipts for October.\n\nBest,\nArman Samary"),
+                                            body: demoText("Hallo Frau Brandt,\n\nanbei die Belege für Oktober.\n\nViele Grüße\n\(DemoUser.fullName)",
+                                                           en: "Hi Linda,\n\nAttached are my receipts for October.\n\nBest,\n\(DemoUser.fullName)"),
                                             status: "sent", sentAt: ago(minutes: 24))
                     }),
             Message(id: "n_m2", botId: "b_nora", role: .approval, text: demoText("Mail an Musterdienst", en: "Email to SampleStream"),
                     createdAt: ago(minutes: 20),
                     meta: meta(MessageMeta(state: "declined", approvalId: "a_m2", title: demoText("Mail an Musterdienst", en: "Email to SampleStream"),
                                            kind: "mail")) {
-                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "arman.privat@example.com",
+                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "alex.privat@example.com",
                                             to: [demoText("kuendigung@musterdienst.example", en: "cancel@samplestream.example")],
                                             subject: demoText("Kündigung Streaming Max", en: "Cancel Streaming Max"),
                                             body: demoText("Sehr geehrte Damen und Herren,\n\nhiermit kündige ich mein Abo.",
@@ -417,11 +419,11 @@ enum PreviewData {
                     createdAt: ago(minutes: 15),
                     meta: meta(MessageMeta(state: "approved", approvalId: "a_m3", title: demoText("Mail an Buchhaltung", en: "Email to Accounting"),
                                            kind: "mail")) {
-                        $0.mail = MailDraft(account: demoText("arbeit", en: "work"), accountEmail: "arman@ais-demo.example",
+                        $0.mail = MailDraft(account: demoText("arbeit", en: "work"), accountEmail: "alex@ais-demo.example",
                                             to: [demoText("buchhaltung@fehler.example", en: "accounting@error.example")],
                                             subject: demoText("Rechnung 2026-114", en: "Invoice 2026-114"),
-                                            body: demoText("Hallo,\n\ndie Rechnung 2026-114 ist bezahlt.\n\nGruß\nArman",
-                                                           en: "Hi,\n\nInvoice 2026-114 has been paid.\n\nThanks,\nArman"),
+                                            body: demoText("Hallo,\n\ndie Rechnung 2026-114 ist bezahlt.\n\nGruß\n\(DemoUser.firstName)",
+                                                           en: "Hi,\n\nInvoice 2026-114 has been paid.\n\nThanks,\n\(DemoUser.firstName)"),
                                             status: "failed", error: demoText("Gmail hat die Adresse abgelehnt (550 Empfänger unbekannt).",
                                                                               en: "Gmail rejected the address (550 recipient unknown)."))
                     }),
@@ -429,12 +431,12 @@ enum PreviewData {
                     createdAt: ago(minutes: 8),
                     meta: meta(MessageMeta(state: "pending", approvalId: "a_m4", title: demoText("Antwort an Frau Brandt", en: "Reply to Linda Brandt"),
                                            kind: "mail")) {
-                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "arman.privat@example.com",
+                        $0.mail = MailDraft(account: demoText("privat", en: "personal"), accountEmail: "alex.privat@example.com",
                                             to: [demoText("kanzlei@steuer-demo.example", en: "office@cpa-demo.example")],
                                             cc: [demoText("nora.assistenz@example.com", en: "nora.assistant@example.com")],
                                             subject: demoText("Re: Belege Oktober", en: "Re: October receipts"),
-                                            body: demoText("Hallo Frau Brandt,\n\ndanke für die schnelle Rückmeldung. Die fehlende Tankquittung reiche ich bis Freitag nach.\n\nViele Grüße\nArman Samary",
-                                                           en: "Hi Linda,\n\nThanks for getting back to me so quickly. I’ll send the missing gas receipt by Friday.\n\nBest,\nArman Samary"),
+                                            body: demoText("Hallo Frau Brandt,\n\ndanke für die schnelle Rückmeldung. Die fehlende Tankquittung reiche ich bis Freitag nach.\n\nViele Grüße\n\(DemoUser.fullName)",
+                                                           en: "Hi Linda,\n\nThanks for getting back to me so quickly. I’ll send the missing gas receipt by Friday.\n\nBest,\n\(DemoUser.fullName)"),
                                             threadId: "thread_demo")
                     }),
             // Server 1.35: eigene MCP-Server im Chat verbinden (Qonto mit OAuth, Kassenbuch mit Token über die sichere Karte)
@@ -486,9 +488,9 @@ enum PreviewData {
     static let memories: [String: [Memory]] = [
         "b_mila": [
             Memory(id: "mem_1", botId: "b_mila", kind: "profil", text: demoText("Mails nie ohne Freigabe senden", en: "Never send emails without approval"), createdAt: ago(minutes: 60 * 24 * 10)),
-            Memory(id: "mem_2", botId: "b_mila", kind: "profil", text: demoText("Arman mag kurze, direkte Antworten", en: "Arman likes short, direct answers"), createdAt: ago(minutes: 60 * 24 * 9)),
-            Memory(id: "mem_3", botId: "b_mila", kind: "fakt", text: demoText("Jonas ist Armans Ansprechpartner für die Kampagne", en: "Jonas is Arman’s contact for the campaign"), createdAt: ago(minutes: 60 * 24 * 6)),
-            Memory(id: "mem_4", botId: nil, kind: "fakt", text: demoText("Arman wohnt in Köln", en: "Arman lives in New York"), createdAt: ago(minutes: 60 * 24 * 12)),
+            Memory(id: "mem_2", botId: "b_mila", kind: "profil", text: demoText("\(DemoUser.firstName) mag kurze, direkte Antworten", en: "\(DemoUser.firstName) likes short, direct answers"), createdAt: ago(minutes: 60 * 24 * 9)),
+            Memory(id: "mem_3", botId: "b_mila", kind: "fakt", text: demoText("Jonas ist \(DemoUser.firstName)s Ansprechpartner für die Kampagne", en: "Jonas is \(DemoUser.firstName)’s contact for the campaign"), createdAt: ago(minutes: 60 * 24 * 6)),
+            Memory(id: "mem_4", botId: nil, kind: "fakt", text: demoText("\(DemoUser.firstName) wohnt in Köln", en: "\(DemoUser.firstName) lives in New York"), createdAt: ago(minutes: 60 * 24 * 12)),
             Memory(id: "mem_5", botId: nil, kind: "fakt", text: demoText("Zeitzone: Europe/Berlin", en: "Time zone: America/New_York"), createdAt: ago(minutes: 60 * 24 * 12)),
             Memory(id: "mem_6", botId: nil, kind: "fakt", text: demoText("Firma: AIS Consulting", en: "Company: AIS Consulting"), createdAt: ago(minutes: 60 * 24 * 12)),
             Memory(id: "mem_7", botId: "b_mila", kind: "tagebuch", text: demoText("Morgenbriefing geschickt, Agenda für Jonas entworfen", en: "Sent the morning briefing, drafted an agenda for Jonas"), createdAt: ago(minutes: 60 * 3)),
@@ -521,7 +523,7 @@ enum PreviewData {
         "b_mila": [
             StandingApproval(id: "sa_1", botId: "b_mila", key: "freigabe:teamapp-checkouts-abhaken",
                              label: demoText("Friday Checkouts in der Team App abhaken", en: "Check off Friday checkouts in Team App"), kind: "freigabe", createdAt: ago(minutes: 60 * 24 * 9)),
-            StandingApproval(id: "sa_2", botId: "b_mila", key: "mail:arman@ais-demo.example:verena@steuer-demo.example",
+            StandingApproval(id: "sa_2", botId: "b_mila", key: "mail:alex@ais-demo.example:verena@steuer-demo.example",
                              label: demoText("Mails an verena@steuer-demo.example (Konto arbeit)", en: "Emails to rachel@cpa-demo.example (work account)"), kind: "mail", createdAt: ago(minutes: 60 * 24 * 2)),
             StandingApproval(id: "sa_4", botId: "b_mila", key: "mcp:mcp_keynote__list_windows",
                              label: demoText("Keynote: list_windows ausführen", en: "Keynote: run list_windows"), kind: "mcp", createdAt: ago(minutes: 60 * 24 * 4)),
@@ -604,7 +606,7 @@ enum PreviewData {
                 text: demoText("Mach ich, kommt mit in den Entwurf.", en: "Will do. I’ll add it to the draft."),
                 createdAt: ago(minutes: 3.7),
                 meta: meta(MessageMeta(authorId: "b_lio")) {
-                    $0.replyTo = ReplyRef(id: "g_12", role: "user", authorName: "Arman",
+                    $0.replyTo = ReplyRef(id: "g_12", role: "user", authorName: DemoUser.firstName,
                                           text: demoText("Bitte auch eine kurze Variante für Threads.", en: "Please do a short version for Threads too."))
                 }),
     ]
@@ -674,7 +676,7 @@ enum PreviewData {
         let perms = ready ? ["home": "granted", "alarms": "granted", "location": "always"]
             : ["home": "granted", "alarms": "not_determined", "location": "when_in_use"]
         return AppleDevice(id: here ? AppleDeviceAgent.shared.deviceID : "ios-demo-iphone",
-                           name: here ? AppleDeviceAgent.shared.label : demoText("Armans iPhone", en: "Arman’s iPhone"), kind: "iphone", model: "iPhone18,2",
+                           name: here ? AppleDeviceAgent.shared.label : demoText("\(DemoUser.firstName)s iPhone", en: "\(DemoUser.firstName)’s iPhone"), kind: "iphone", model: "iPhone18,2",
                            online: true, active: true, lastSeen: Date(), lastActive: nil,
                            capabilities: ["home", "alarms", "location"], permissions: perms, push: true, source: "auto")
     }
@@ -713,8 +715,8 @@ enum PreviewData {
         ConnectableApp(slug: "gmail", name: "Gmail", detail: demoText("Mails lesen, Entwürfe schreiben und senden", en: "Read email, write and send drafts"),
                        symbol: "envelope.fill",
                        accounts: [
-                        ConnectedAccount(id: "ca_g1", app: "gmail", alias: demoText("privat", en: "personal"), email: "arman.privat@example.com", status: "active"),
-                        ConnectedAccount(id: "ca_g2", app: "gmail", alias: demoText("arbeit", en: "work"), email: "arman@ais-demo.example", status: "active"),
+                        ConnectedAccount(id: "ca_g1", app: "gmail", alias: demoText("privat", en: "personal"), email: "alex.privat@example.com", status: "active"),
+                        ConnectedAccount(id: "ca_g2", app: "gmail", alias: demoText("arbeit", en: "work"), email: "alex@ais-demo.example", status: "active"),
                         ConnectedAccount(id: "ca_g3", app: "gmail", alias: "newsletter", email: "news@ais-demo.example", status: "expired"),
                        ]),
         ConnectableApp(slug: "notion", name: "Notion", detail: demoText("Seiten und Datenbanken lesen und pflegen", en: "Read and maintain pages and databases"),
@@ -849,7 +851,7 @@ enum PreviewData {
                    hasPassword: true, lastUsed: ago(minutes: 60 * 26), createdAt: ago(minutes: 60 * 24 * 9)),
         VaultEntry(id: "v_demo2", title: demoText("Beispiel-Shop", en: "Sample Shop"),
                    url: demoText("https://shop.example.com/konto", en: "https://shop.example.com/account"),
-                   domain: "shop.example.com", username: "arman@example.com", note: "",
+                   domain: "shop.example.com", username: DemoUser.email, note: "",
                    hasPassword: true, lastUsed: nil, createdAt: ago(minutes: 60 * 24 * 2)),
     ]
 
@@ -880,4 +882,13 @@ enum PreviewData {
                              byBot: ["b_mila": .init(todayUsd: 0.06, monthUsd: 1.62), "b_theo": .init(todayUsd: 0.04, monthUsd: 0.98),
                                      "b_lio": .init(todayUsd: 0.01, monthUsd: 0.41), "b_nora": .init(todayUsd: 0.01, monthUsd: 0.27),
                                      "b_pip": .init(todayUsd: 0, monthUsd: 0.12)])
+}
+
+private extension Message {
+    /// Demo: aktueller Gedanke des Modells (`meta.thought`)
+    func withThought(_ thought: String) -> Message {
+        var m = self
+        m.meta.thought = thought
+        return m
+    }
 }
