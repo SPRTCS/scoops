@@ -1,13 +1,17 @@
 # AIS Scoops mit einem KI-Agenten einrichten
 
-> **Für Menschen:** Gib diese Datei deinem KI-Agenten, der deinen Mac bedienen kann (Computer Use), zum Beispiel
-> Claude oder ChatGPT in der Mac-App. Starte den Agenten am besten **auf dem Mac, der später der Server sein soll**,
-> und schreib ihm:
+> **Für Menschen:** Gib diese Datei einer KI deiner Wahl, zum Beispiel ChatGPT oder Claude. Am besten klappt es mit
+> einem Agenten, der deinen Mac bedienen kann (Computer Use), gestartet **auf dem Mac, der später der Server sein
+> soll**. Ein normaler Chat im Browser oder in der Handy-App geht aber auch: Dann sagt dir die KI, wohin du klicken
+> sollst, und du schickst ihr Bildschirmfotos. Kopier einfach diesen Text in den Chat:
 >
-> „Lies https://raw.githubusercontent.com/SPRTCS/scoops/main/docs/installation-mit-ki.md und richte mir AIS Scoops
-> danach ein. Führ mich Schritt für Schritt durch, ich kenne mich mit Technik nicht aus.“
+> „Hilf mir, AIS Scoops einzurichten: die App AIS Scoops auf meinem iPhone, iPad oder Mac und die Server-App AIS
+> Scoops Server auf meinem Mac. Lies zuerst die Anleitung unter
+> https://raw.githubusercontent.com/SPRTCS/scoops/main/docs/installation-mit-ki.md und halte dich genau daran. Führ
+> mich Schritt für Schritt durch, ich kenne mich mit Technik nicht aus. Frag mich zuerst, was ich habe.“
 >
-> Du musst nichts davon selbst lesen. Der Agent fragt dich, wenn er dich braucht.
+> Du musst nichts davon selbst lesen. Die KI fragt dich, wenn sie dich braucht. Den Text gibt es auch zum Kopieren
+> auf [ais-con.com/scoops](https://ais-con.com/scoops#einrichten-mit-ki).
 
 ---
 
@@ -36,9 +40,13 @@ Rechne mit 20 bis 40 Minuten. Die meiste Zeit geht für Anmeldungen bei Anbieter
    Ports öffnen. Erlaubt sind die lesenden Prüfbefehle im Anhang.
 6. **Das iPhone kannst du nicht bedienen.** Was dort passiert, beschreibst du dem Menschen genau und lässt dir das
    Ergebnis bestätigen, am besten mit einem Bildschirmfoto, das er dir schickt.
-7. **Englisches macOS?** Die Server-App und die App gibt es auf Deutsch und Englisch. Die Tabelle im Anhang ordnet die
+7. **Kannst du auch den Mac nicht bedienen** (zum Beispiel als Chat im Browser oder in der Handy-App), gilt Regel 6
+   für alles: Gib immer nur **einen** Schritt vor, nenne die genaue Beschriftung des Knopfs, und lass dir vor dem
+   nächsten Schritt ein Bildschirmfoto oder ein kurzes „erledigt“ schicken. Lass den Menschen nichts ins Terminal
+   tippen, auch nicht die Prüfbefehle aus Anhang B, es sei denn, er möchte das ausdrücklich.
+8. **Englisches macOS?** Die Server-App und die App gibt es auf Deutsch und Englisch. Die Tabelle im Anhang ordnet die
    Beschriftungen zu.
-8. **Kommst du nicht weiter,** lies Abschnitt 6 (Fehlerbehebung). Hilft das nicht, sag dem Menschen ehrlich, wo es
+9. **Kommst du nicht weiter,** lies Abschnitt 6 (Fehlerbehebung). Hilft das nicht, sag dem Menschen ehrlich, wo es
    hängt, statt zu raten.
 
 ## 2. Was du wissen musst (kurz)
