@@ -4,8 +4,8 @@ Diese Anleitung ist für dich, wenn du deine **eigenen Scoops** haben möchtest.
 du chattest mit ihnen in der App **AIS Scoops** auf iPhone, iPad oder Mac. Du brauchst kein Terminal und
 musst nichts programmieren. Rechne mit etwa 10 Minuten.
 
-**Lieber einrichten lassen?** Gib deinem KI-Agenten mit Computer Use die Anleitung
-[installation-mit-ki.md](installation-mit-ki.md). Er führt dich durch alles, auch durch Composio und Tailscale.
+**Lieber einrichten lassen?** Ganz oben in der [Anleitung für KI](installation-mit-ki.md) steht ein Text, den du in
+ChatGPT, Claude oder eine andere KI kopierst. Sie führt dich durch alles, auch durch Composio und Tailscale.
 
 ## Was du brauchst
 

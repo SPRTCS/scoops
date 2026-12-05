@@ -87,9 +87,9 @@ kein gehostetes „KI-Backend“, das deine Gespräche sieht.
 
 Die ausführliche Anleitung steht in [docs/installation.md](docs/installation.md).
 
-**Lieber einrichten lassen?** Gib deinem KI-Agenten mit Computer Use (z. B. Claude oder ChatGPT am Mac)
-[docs/installation-mit-ki.md](docs/installation-mit-ki.md). Er führt dich Schritt für Schritt durch App, Server-App,
-KI-Zugang, Composio und Tailscale.
+**Lieber einrichten lassen?** In [INSTALL.md](INSTALL.md) steht ein Text zum Kopieren für ChatGPT, Claude oder eine
+andere KI. Er schickt die KI zu [docs/installation-mit-ki.md](docs/installation-mit-ki.md), und sie führt dich Schritt
+für Schritt durch App, Server-App, KI-Zugang, Composio und Tailscale.
 
 ### Kein Mac? Unter Linux mit Docker
 
